@@ -943,9 +943,14 @@
       this.receptors = bp.receptors.map((r) => ({
         ...r,
         hitCount: 0,
-        totalRays: 1,
+        totalRays: r.type === 'solar' ? CONFIG.SUNLIGHT_OFFSETS.length : 1,
+        requiredRays: r.type === 'solar' ? 2 : 1,
+        aligned: false,
+        wrongBeamHit: false,
         chargeRatio: 0,
+        chargeLevel: 0,
         chargeProgress: 0,
+        surged: false,
       }));
       this.gate = { ...bp.gate, open: false, openProgress: 0 };
       this.beamMotes = [];
@@ -1155,12 +1160,45 @@
         }
       }
 
-      // Smoothly animate receptor crystal charge & ward gate iris
+      // Smoothly charge/discharge optical receivers & unlock Ward Gate when all hit 100%
+      let newlyCharged = false;
       for (let i = 0; i < this.receptors.length; i += 1) {
         const r = this.receptors[i];
-        const target = r.powered ? 1 : r.chargeRatio * 0.5;
-        r.chargeProgress += (target - r.chargeProgress) * Math.min(1, dt * 9);
+        if (r.aligned) {
+          r.chargeLevel = Math.min(1, r.chargeLevel + dt * 2.4);
+          if (r.chargeLevel >= 0.999 && !r.powered) {
+            r.powered = true;
+            r.chargeLevel = 1;
+            newlyCharged = true;
+            this.addRipple(r.x, r.y, 62, BEAM_COLORS[r.type].spark);
+            this.addFloatingLabel(r.x, r.y - 20, 'CHARGED 100%', '#5eead4');
+          }
+        } else {
+          const floorRatio = r.chargeRatio * 0.45;
+          if (r.chargeLevel > floorRatio) {
+            r.chargeLevel = Math.max(floorRatio, r.chargeLevel - dt * 1.9);
+          } else {
+            r.chargeLevel = Math.min(floorRatio, r.chargeLevel + dt * 1.5);
+          }
+          if (r.chargeLevel < 0.95) {
+            r.powered = false;
+          }
+        }
+        r.chargeProgress = r.chargeLevel;
       }
+
+      const wasOpen = this.gate.open;
+      this.gate.open = this.receptors.length > 0 && this.receptors.every((r) => r.powered);
+
+      if (this.gate.open && !wasOpen) {
+        this.audio.playGateUnsealed();
+        this.addRipple(this.gate.x, this.gate.y, 74, '#5eead4');
+        this.showToast('All Receivers Charged! Enter the Ward Gate!', 3.2);
+      } else if (newlyCharged) {
+        this.audio.playSealCharged();
+        this.showToast('Solar Receiver Charged!');
+      }
+
       const gateTarget = this.gate.open ? 1 : 0;
       this.gate.openProgress += (gateTarget - this.gate.openProgress) * Math.min(1, dt * 6);
 
@@ -1273,6 +1311,20 @@
       return best;
     }
 
+    findNearestReceptor(x, y, maxRadius) {
+      let best = null;
+      let bestDist = maxRadius;
+      for (let i = 0; i < this.receptors.length; i += 1) {
+        const r = this.receptors[i];
+        const d = Math.hypot(x - r.x, y - r.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = r;
+        }
+      }
+      return best;
+    }
+
     findNearestInteractable(x, y, maxRadius) {
       const candidates = [];
       const m = this.findNearestMirror(x, y, maxRadius);
@@ -1281,6 +1333,8 @@
       if (p) candidates.push({ kind: 'parabolic', item: p, dist: Math.hypot(x - p.x, y - p.y) });
       const v = this.findNearestValve(x, y, maxRadius);
       if (v) candidates.push({ kind: 'valve', item: v, dist: Math.hypot(x - v.x, y - v.y) });
+      const r = this.findNearestReceptor(x, y, maxRadius);
+      if (r) candidates.push({ kind: 'receptor', item: r, dist: Math.hypot(x - r.x, y - r.y) });
 
       candidates.sort((a, b) => a.dist - b.dist);
       return candidates.length > 0 ? candidates[0] : null;
@@ -1347,6 +1401,42 @@
         return true;
       }
 
+      if (target.kind === 'receptor') {
+        return this.activateReceptorDiagnostic(target.item);
+      }
+
+      return false;
+    }
+
+    activateReceptorDiagnostic(receptor) {
+      const pal = BEAM_COLORS[receptor.type] || BEAM_COLORS.solar;
+      if (receptor.powered) {
+        this.audio.playSealCharged();
+        this.addRipple(receptor.x, receptor.y, 68, '#5eead4');
+        this.addRipple(this.gate.x, this.gate.y, 50, '#5eead4');
+        if (!receptor.surged) {
+          receptor.surged = true;
+          this.addFloatingLabel(receptor.x, receptor.y - 22, 'RESONANCE +50', '#ffd166');
+          this.showToast(`${pal.label} Receiver Surge! +50 Bonus`);
+          return 50;
+        }
+        this.addFloatingLabel(receptor.x, receptor.y - 22, '100% SEALED', '#5eead4');
+        this.showToast(`${pal.label} Receiver at full resonance`);
+        return true;
+      }
+
+      this.audio.playDenied();
+      this.addRipple(receptor.x, receptor.y, 44, pal.spark);
+      const sourceFurnace = this.furnaces.find((f) => f.type === receptor.type);
+      if (sourceFurnace) {
+        this.addRipple(sourceFurnace.x, sourceFurnace.y, 54, pal.spark);
+      }
+      const needMsg =
+        receptor.type === 'solar'
+          ? 'Direct at least 2 golden sunlight rays here'
+          : 'Direct the azure aether beam here';
+      this.addFloatingLabel(receptor.x, receptor.y - 20, `${receptor.hitCount}/${receptor.requiredRays} RAYS`, '#ffd166');
+      this.showToast(`${pal.label} Receiver: ${needMsg}`);
       return false;
     }
 
@@ -1444,11 +1534,13 @@
     }
 
     recomputeBeams(silent = false) {
-      const prevPowered = new Set(this.receptors.filter((r) => r.powered).map((r) => r.id));
       for (let i = 0; i < this.receptors.length; i += 1) {
-        this.receptors[i].powered = false;
         this.receptors[i].hitCount = 0;
-        this.receptors[i].totalRays = 1;
+        this.receptors[i].aligned = false;
+        this.receptors[i].wrongBeamHit = false;
+        this.receptors[i].totalRays =
+          this.receptors[i].type === 'solar' ? CONFIG.SUNLIGHT_OFFSETS.length : 1;
+        this.receptors[i].requiredRays = this.receptors[i].type === 'solar' ? 2 : 1;
         this.receptors[i].chargeRatio = 0;
       }
 
@@ -1479,35 +1571,21 @@
         }
       }
 
-      let newlyLit = 0;
       for (let i = 0; i < this.receptors.length; i += 1) {
         const r = this.receptors[i];
-        const required = r.type === 'solar' ? 2 : 1;
-        r.totalRays = r.type === 'solar' ? CONFIG.SUNLIGHT_OFFSETS.length : 1;
-        r.chargeRatio = Math.min(1, r.hitCount / required);
-        r.powered = r.hitCount >= required;
+        r.chargeRatio = Math.min(1, r.hitCount / r.requiredRays);
+        r.aligned = r.hitCount >= r.requiredRays;
 
-        if (r.powered && !prevPowered.has(r.id)) {
-          newlyLit += 1;
-          if (!silent) {
-            this.addRipple(r.x, r.y, 58, BEAM_COLORS[r.type].spark);
-            this.addFloatingLabel(r.x, r.y - 18, 'SEALED!', '#5eead4');
-          }
+        if (silent && r.aligned) {
+          r.powered = true;
+          r.chargeLevel = 1;
+          r.chargeProgress = 1;
         }
       }
 
-      const wasOpen = this.gate.open;
-      this.gate.open = this.receptors.length > 0 && this.receptors.every((r) => r.powered);
-
-      if (!silent) {
-        if (this.gate.open && !wasOpen) {
-          this.audio.playGateUnsealed();
-          this.addRipple(this.gate.x, this.gate.y, 70, '#5eead4');
-          this.showToast('All Seals Aligned! Enter the Ward Gate!', 3.2);
-        } else if (newlyLit > 0) {
-          this.audio.playSealCharged();
-          this.showToast('Optical Seal Charged!');
-        }
+      if (silent) {
+        this.gate.open = this.receptors.length > 0 && this.receptors.every((r) => r.powered);
+        this.gate.openProgress = this.gate.open ? 1 : 0;
       }
     }
 
@@ -1587,6 +1665,8 @@
         if (hitKind === 'receptor') {
           if (hitObj.type === beamType || hitObj.type === 'any') {
             hitObj.hitCount += 1;
+          } else {
+            hitObj.wrongBeamHit = true;
           }
           break;
         }
@@ -1781,6 +1861,7 @@
       this.renderPlatforms(ctx);
       this.renderParabolicRails(ctx);
       this.renderConduitLinks(ctx, time);
+      this.renderReceiverConduits(ctx, time);
       this.renderValves(ctx, time, hoverTarget);
       this.renderGate(ctx, time, hoverTarget);
       this.renderWalls(ctx);
@@ -2487,6 +2568,29 @@
       ctx.restore();
     }
 
+    renderReceiverConduits(ctx, time) {
+      ctx.save();
+      for (let i = 0; i < this.receptors.length; i += 1) {
+        const r = this.receptors[i];
+        const pal = BEAM_COLORS[r.type] || BEAM_COLORS.solar;
+
+        ctx.strokeStyle = r.powered
+          ? 'rgba(94, 234, 212, 0.55)'
+          : r.chargeLevel > 0.1
+            ? pal.outer
+            : 'rgba(212, 150, 58, 0.16)';
+        ctx.lineWidth = r.powered ? 2.6 : 1.5;
+        ctx.setLineDash([7, 6]);
+        ctx.lineDashOffset = r.powered ? -time * 38 : r.aligned ? -time * 18 : 0;
+        ctx.beginPath();
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(this.gate.x, this.gate.y);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     renderReceptors(ctx, time) {
       ctx.save();
       for (let i = 0; i < this.receptors.length; i += 1) {
@@ -2494,35 +2598,108 @@
         const pal = BEAM_COLORS[r.type] || BEAM_COLORS.solar;
         const pulse = r.powered ? 1 + Math.sin(time * 7) * 0.14 : 1;
 
-        if (r.chargeProgress > 0.05) {
+        // Outer ambient bloom proportional to charge
+        if (r.chargeProgress > 0.04) {
           ctx.beginPath();
-          ctx.arc(r.x, r.y, r.radius * (1.2 + 0.75 * r.chargeProgress) * pulse, 0, Math.PI * 2);
+          ctx.arc(r.x, r.y, r.radius * (1.2 + 0.85 * r.chargeProgress) * pulse, 0, Math.PI * 2);
           ctx.fillStyle = pal.outer;
           ctx.globalAlpha = r.chargeProgress;
           ctx.fill();
           ctx.globalAlpha = 1;
         }
 
+        // Rotating 8-ray solar corona when charged
+        if (r.powered) {
+          ctx.save();
+          ctx.translate(r.x, r.y);
+          ctx.rotate(time * 0.65);
+          ctx.strokeStyle = pal.spark;
+          ctx.globalAlpha = 0.72;
+          ctx.lineWidth = 1.8;
+          for (let ray = 0; ray < 8; ray += 1) {
+            const a = (ray * Math.PI) / 4;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * (r.radius + 5), Math.sin(a) * (r.radius + 5));
+            ctx.lineTo(Math.cos(a) * (r.radius + 12), Math.sin(a) * (r.radius + 12));
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Circular steampunk charge gauge ring
+        const ringR = r.radius + 6;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = r.wrongBeamHit
+          ? 'rgba(255, 53, 71, 0.65)'
+          : 'rgba(212, 150, 58, 0.28)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        if (r.chargeProgress > 0.01) {
+          ctx.beginPath();
+          ctx.arc(
+            r.x,
+            r.y,
+            ringR,
+            -Math.PI / 2,
+            -Math.PI / 2 + Math.PI * 2 * r.chargeProgress
+          );
+          ctx.strokeStyle = r.powered ? '#5eead4' : pal.mid;
+          ctx.lineWidth = 3.2;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+
+        // Diamond crystal seal core
         ctx.save();
         ctx.translate(r.x, r.y);
         ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = r.powered ? pal.core : r.chargeRatio > 0 ? pal.mid : '#16121b';
-        ctx.strokeStyle = r.powered ? pal.mid : 'rgba(255, 255, 255, 0.35)';
-        ctx.lineWidth = 2.5;
-        const s = r.radius * 1.15;
+        ctx.fillStyle = r.powered ? pal.core : r.hitCount > 0 ? pal.mid : '#16121b';
+        ctx.strokeStyle = r.powered
+          ? '#5eead4'
+          : r.wrongBeamHit
+            ? '#ff3547'
+            : 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 2.4;
+        const s = r.radius * 1.1;
         ctx.fillRect(-s / 2, -s / 2, s, s);
         ctx.strokeRect(-s / 2, -s / 2, s, s);
         ctx.restore();
 
-        const statusText = r.powered
-          ? 'SEALED'
-          : r.type === 'solar' && r.hitCount > 0
-            ? `${r.hitCount}/2 RAYS`
-            : pal.label;
-        ctx.fillStyle = r.powered ? '#5eead4' : 'rgba(255, 230, 190, 0.72)';
-        ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        // Ray-alignment indicator pips above receiver
+        if (r.requiredRays > 1) {
+          const pipGap = 10;
+          const startPx = r.x - ((r.requiredRays - 1) * pipGap) / 2;
+          for (let p = 0; p < r.requiredRays; p += 1) {
+            const lit = p < r.hitCount;
+            ctx.beginPath();
+            ctx.arc(startPx + p * pipGap, r.y - ringR - 8, 3, 0, Math.PI * 2);
+            ctx.fillStyle = lit ? pal.core : 'rgba(255, 255, 255, 0.16)';
+            ctx.fill();
+            ctx.strokeStyle = lit ? pal.mid : 'rgba(212, 150, 58, 0.45)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+
+        const pct = Math.round(r.chargeProgress * 100);
+        let statusText = pal.label;
+        if (r.powered) statusText = 'CHARGED 100%';
+        else if (r.wrongBeamHit && r.hitCount === 0) statusText = 'WRONG BEAM';
+        else if (r.aligned) statusText = `CHARGING ${pct}%`;
+        else if (r.hitCount > 0) statusText = `${r.hitCount}/${r.requiredRays} RAYS`;
+
+        ctx.fillStyle = r.powered
+          ? '#5eead4'
+          : r.wrongBeamHit && r.hitCount === 0
+            ? '#ff6b78'
+            : r.aligned
+              ? '#ffd166'
+              : 'rgba(255, 230, 190, 0.72)';
+        ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(statusText, r.x, r.y + r.radius + 14);
+        ctx.fillText(statusText, r.x, r.y + r.radius + 17);
       }
       ctx.restore();
     }
@@ -2646,9 +2823,10 @@
         label = item.open ? 'Blast Shutter • Open' : 'Blast Shutter • Controlled by Switch';
       } else if (kind === 'receptor') {
         const pal = BEAM_COLORS[item.type] || BEAM_COLORS.solar;
+        const pct = Math.round(item.chargeProgress * 100);
         label = item.powered
-          ? `${pal.label} Receiver • Charged`
-          : `${pal.label} Receiver • Needs focused ${pal.label} rays`;
+          ? `${pal.label} Receiver (100%) • Click or [E] for Resonance Surge`
+          : `${pal.label} Receiver (${item.hitCount}/${item.requiredRays} rays, ${pct}%) • Click or [E] to ping`;
       } else if (kind === 'gate') {
         label = item.open ? 'Ward Gate • Step inside to clear' : 'Ward Gate • Power all seals first';
       } else if (kind === 'furnace') {
@@ -2704,6 +2882,8 @@
         prompt = '[F]+Move Slide • [E]/[Q] Aim';
       } else if (target.kind === 'valve' && Array.isArray(item.targetMirrors)) {
         prompt = '[E]/[Q] Rotate Mirror 45°';
+      } else if (target.kind === 'receptor') {
+        prompt = item.powered ? '[E] Resonance Surge' : '[E] Ping Receiver';
       }
 
       ctx.save();
@@ -2846,6 +3026,7 @@
         hudState: document.getElementById('hud-state'),
         hudWard: document.getElementById('hud-ward'),
         hudSeals: document.getElementById('hud-seals'),
+        hudSealsPill: document.getElementById('hud-seals').closest('.stat-pill'),
         hudScore: document.getElementById('hud-score'),
         btnPause: document.getElementById('btn-pause'),
         btnRestartWard: document.getElementById('btn-restart-ward'),
@@ -3131,6 +3312,12 @@
       this.dom.hudState.textContent = this.state;
       this.dom.hudWard.textContent = String(this.ward);
       this.dom.hudSeals.textContent = `${seals.powered}/${seals.total}`;
+      if (this.dom.hudSealsPill) {
+        this.dom.hudSealsPill.classList.toggle(
+          'is-sealed',
+          seals.total > 0 && seals.powered === seals.total
+        );
+      }
       this.dom.hudScore.textContent = String(this.score);
 
       const isActive = this.state === GameState.RUNNING || this.state === GameState.PAUSED;
@@ -3257,6 +3444,7 @@
         (this.mouse.hovered.kind === 'mirror' ||
           this.mouse.hovered.kind === 'parabolic' ||
           this.mouse.hovered.kind === 'valve' ||
+          this.mouse.hovered.kind === 'receptor' ||
           (this.mouse.hovered.kind === 'gate' && this.mouse.hovered.item.open));
       this.dom.canvas.style.cursor = isInteractive ? 'pointer' : 'crosshair';
     }
@@ -3301,6 +3489,26 @@
             x: hover.item.x,
             y: hover.item.y,
             interact: { kind: hover.kind, item: hover.item, dir: event.shiftKey ? -1 : 1 },
+          };
+          this.stallTimer = 0;
+          this.environment.addRipple(hover.item.x, hover.item.y, 34, '#ffd166');
+        }
+        return;
+      }
+
+      if (hover && hover.kind === 'receptor') {
+        const dist = Math.hypot(this.player.x - hover.item.x, this.player.y - hover.item.y);
+        if (dist <= CONFIG.CLICK_INTERACT_RADIUS) {
+          const bonus = this.environment.activateReceptorDiagnostic(hover.item);
+          if (typeof bonus === 'number') {
+            this.score += bonus;
+          }
+          this.syncHud();
+        } else {
+          this.moveTarget = {
+            x: hover.item.x,
+            y: hover.item.y,
+            interact: { kind: 'receptor', item: hover.item, dir: 1 },
           };
           this.stallTimer = 0;
           this.environment.addRipple(hover.item.x, hover.item.y, 34, '#ffd166');
@@ -3461,7 +3669,11 @@
 
         if ((code === 'KeyE' || code === 'Space') && !event.repeat) {
           const dir = event.shiftKey ? -1 : 1;
-          if (this.environment.interactNearest(this.player, dir)) {
+          const result = this.environment.interactNearest(this.player, dir);
+          if (typeof result === 'number') {
+            this.score += result;
+          }
+          if (result) {
             this.syncHud();
           }
           return;
@@ -3580,6 +3792,11 @@
             this.environment.rotateParabolic(item, dir);
           } else if (kind === 'valve') {
             this.environment.toggleValve(item, dir);
+          } else if (kind === 'receptor') {
+            const bonus = this.environment.activateReceptorDiagnostic(item);
+            if (typeof bonus === 'number') {
+              this.score += bonus;
+            }
           }
           this.syncHud();
         } else if (dist <= 8) {
