@@ -14,6 +14,7 @@
     HOME: 'HOME',
     LEVELS: 'LEVELS',
     SETTINGS: 'SETTINGS',
+    RESULT: 'RESULT',
   });
 
   const CONFIG = Object.freeze({
@@ -112,6 +113,7 @@
     {
       ward: 2,
       name: 'Reflector Workshop',
+      timeLimit: 180,
       subtitle: 'Coordinate coupled 45° mirror switches, melt the slag crust, and power both Solar Receivers.',
       spawn: { x: 480, y: 270 },
       platforms: [
@@ -167,6 +169,7 @@
     {
       ward: 3,
       name: 'Molten Chamber',
+      timeLimit: 210,
       subtitle: 'Route dual sunbeams across 5 mirrors, burn through cooling slag crusts, and align both parabolic dishes.',
       spawn: { x: 480, y: 278 },
       platforms: [
@@ -237,6 +240,7 @@
     {
       ward: 4,
       name: 'Furnace Labyrinth',
+      timeLimit: 240,
       subtitle: 'Outmaneuver oscillating pistons, align coupled 45° switches & both dishes to power all 3 vault seals.',
       spawn: { x: 105, y: 318 },
       platforms: [
@@ -322,6 +326,7 @@
     {
       ward: 5,
       name: 'Crucible Core',
+      timeLimit: 300,
       ambientCore: true,
       subtitle: 'Master the Crucible Core: harmonize 4 furnaces, 10 mirrors, active slag hazards & 4 vault receivers.',
       spawn: { x: 145, y: 395 },
@@ -713,6 +718,19 @@
 
     playDenied() {
       this.playChime(190, 0.08, 0.04, 'square', 165);
+    }
+
+    playOverloadWarning() {
+      this.playChime(680, 0.09, 0.042, 'sawtooth', 520);
+    }
+
+    playGameOver() {
+      this.playNoiseBurst(750, 1.2, 'lowpass', 0.48, 0.075, 160);
+      [340, 260, 185, 115].forEach((freq, idx) => {
+        window.setTimeout(() => {
+          this.playChime(freq, 0.24, 0.058, 'sawtooth', freq * 0.78);
+        }, idx * 95);
+      });
     }
   }
 
@@ -4073,6 +4091,9 @@
       this.score = 0;
       this.wardStartScore = 0;
       this.elapsedTime = 0;
+      this.overloadHeat = 0;
+      this.lastCountdownWarn = null;
+      this.failureReason = '';
       this.menuTime = 0;
       this.lastTimestamp = 0;
       this.fps = 60;
@@ -4186,6 +4207,24 @@
         menuView: document.getElementById('menu-view'),
         levelsView: document.getElementById('levels-view'),
         settingsView: document.getElementById('settings-view'),
+        resultView: document.getElementById('result-view'),
+        resultEmblem: document.getElementById('result-emblem'),
+        resultEyebrow: document.getElementById('result-eyebrow'),
+        resultTitle: document.getElementById('result-title'),
+        resultSubtitle: document.getElementById('result-subtitle'),
+        resultUnlockBanner: document.getElementById('result-unlock-banner'),
+        resultUnlockText: document.getElementById('result-unlock-text'),
+        resultTime: document.getElementById('result-time'),
+        resultSeals: document.getElementById('result-seals'),
+        resultProgress: document.getElementById('result-progress'),
+        resultScore: document.getElementById('result-score'),
+        btnResultNext: document.getElementById('btn-result-next'),
+        btnResultNextLabel: document.getElementById('btn-result-next-label'),
+        btnResultRetry: document.getElementById('btn-result-retry'),
+        btnResultRetryLabel: document.getElementById('btn-result-retry-label'),
+        btnResultLevels: document.getElementById('btn-result-levels'),
+        btnResultMenu: document.getElementById('btn-result-menu'),
+        hudTimerPill: document.getElementById('hud-timer').closest('.stat-pill'),
         overlayEyebrow: document.getElementById('overlay-eyebrow'),
         overlayTitle: document.getElementById('overlay-title'),
         overlaySubtitle: document.getElementById('overlay-subtitle'),
@@ -4277,6 +4316,42 @@
         this.audio.playChime(310, 0.08, 0.04);
         this.setMenuView(MenuView.HOME);
       });
+
+      if (this.dom.btnResultNext) {
+        this.dom.btnResultNext.addEventListener('click', () => {
+          this.audio.playChime(560, 0.12, 0.06);
+          if (this.ward < WARD_BLUEPRINTS.length) {
+            this.advanceToNextWard();
+          } else {
+            this.selectWard(1, WARD_BLUEPRINTS[0].name);
+            this.start();
+          }
+        });
+      }
+
+      if (this.dom.btnResultRetry) {
+        this.dom.btnResultRetry.addEventListener('click', () => {
+          this.audio.playChime(460, 0.1, 0.05);
+          this.resetWorld(this.state === GameState.WARD_CLEARED);
+          this.setMenuView(MenuView.HOME);
+          this.setState(GameState.RUNNING);
+          this.audio.playFurnaceIgnite();
+        });
+      }
+
+      if (this.dom.btnResultLevels) {
+        this.dom.btnResultLevels.addEventListener('click', () => {
+          this.audio.playChime(390, 0.08, 0.05);
+          this.setMenuView(MenuView.LEVELS);
+        });
+      }
+
+      if (this.dom.btnResultMenu) {
+        this.dom.btnResultMenu.addEventListener('click', () => {
+          this.audio.playChime(310, 0.08, 0.04);
+          this.resetToMenu();
+        });
+      }
 
       this.dom.levelCards.forEach((card) => {
         card.addEventListener('click', () => {
@@ -4571,6 +4646,9 @@
       this.dom.menuView.classList.toggle('is-hidden', view !== MenuView.HOME);
       this.dom.levelsView.classList.toggle('is-hidden', view !== MenuView.LEVELS);
       this.dom.settingsView.classList.toggle('is-hidden', view !== MenuView.SETTINGS);
+      if (this.dom.resultView) {
+        this.dom.resultView.classList.toggle('is-hidden', view !== MenuView.RESULT);
+      }
       if (view === MenuView.LEVELS || view === MenuView.HOME) {
         this.syncProgressionUI();
       }
@@ -4583,6 +4661,9 @@
       this.wardStartScore = this.score;
       this.newlyUnlockedWard = null;
       this.elapsedTime = 0;
+      this.overloadHeat = 0;
+      this.lastCountdownWarn = null;
+      this.failureReason = '';
       this.moveTarget = null;
       this.dragState = null;
       this.grabbedParabolic = null;
@@ -4715,7 +4796,21 @@
         this.dom.hudWardName.textContent = `Ward ${roman} • ${this.wardName}`;
       }
       if (this.dom.hudTimer) {
-        this.dom.hudTimer.textContent = this.formatTimer(this.elapsedTime);
+        const bp = this.environment.blueprint;
+        const limit = bp && bp.timeLimit ? bp.timeLimit : null;
+        if (limit) {
+          const remaining = Math.max(0, limit - this.elapsedTime);
+          this.dom.hudTimer.textContent = this.formatTimer(remaining);
+          if (this.dom.hudTimerPill) {
+            this.dom.hudTimerPill.classList.toggle('is-warning', remaining <= 30 && remaining > 10);
+            this.dom.hudTimerPill.classList.toggle('is-danger', remaining <= 10);
+          }
+        } else {
+          this.dom.hudTimer.textContent = this.formatTimer(this.elapsedTime);
+          if (this.dom.hudTimerPill) {
+            this.dom.hudTimerPill.classList.remove('is-warning', 'is-danger');
+          }
+        }
       }
       if (this.dom.hudProgress) {
         this.dom.hudProgress.textContent = `${progressPct}%`;
@@ -4742,6 +4837,9 @@
         } else if (this.state === GameState.WARD_CLEARED) {
           this.dom.hudObjective.textContent = `Ward ${roman} sealed in ${this.formatTimer(this.elapsedTime)}!`;
           this.dom.hudObjectiveWrap.classList.add('is-gate-open');
+        } else if (this.state === GameState.GAME_OVER) {
+          this.dom.hudObjective.textContent = 'Containment breach! Retry the ward or select another chamber.';
+          this.dom.hudObjectiveWrap.classList.remove('is-gate-open');
         } else {
           const obj = this.environment.getActiveObjective();
           this.dom.hudObjective.textContent = obj.text;
@@ -4789,30 +4887,60 @@
         overlaySubtitle.textContent = 'The crucible holds its flame. Resume or adjust your foundry settings.';
         btnStartLabel.textContent = 'Resume Game';
       } else if (this.state === GameState.WARD_CLEARED) {
-        this.setMenuView(MenuView.HOME);
+        this.setMenuView(MenuView.RESULT);
         const hasNext = this.ward < WARD_BLUEPRINTS.length;
+        const roman = ['I', 'II', 'III', 'IV', 'V'][this.ward - 1] || String(this.ward);
         const unlockedBp = this.newlyUnlockedWard
           ? WARD_BLUEPRINTS.find((b) => b.ward === this.newlyUnlockedWard)
           : null;
         const unlockedRoman = this.newlyUnlockedWard
           ? ['I', 'II', 'III', 'IV', 'V'][this.newlyUnlockedWard - 1] || String(this.newlyUnlockedWard)
           : '';
-        overlayEyebrow.textContent = `Ward ${this.ward} Sealed`;
-        overlayTitle.textContent = hasNext ? 'CHAMBER CLEARED' : 'FOUNDRY MASTERED';
-        if (!hasNext) {
-          overlaySubtitle.textContent = `All ${WARD_BLUEPRINTS.length} Crucible Catoptric wards sealed! Final Score: ${this.score}`;
-        } else if (unlockedBp) {
-          overlaySubtitle.textContent = `${this.wardName} stabilized! Ward ${unlockedRoman} — ${unlockedBp.name} Unlocked! • Score: ${this.score}`;
+        const seals = this.environment.getSealProgress();
+
+        this.dom.resultView.classList.add('result-panel--victory');
+        this.dom.resultView.classList.remove('result-panel--defeat');
+        this.dom.resultEyebrow.textContent = `Ward ${roman} Sealed`;
+        this.dom.resultTitle.textContent = hasNext ? 'CHAMBER CLEARED' : 'FOUNDRY MASTERED';
+        this.dom.resultSubtitle.textContent = hasNext
+          ? `${this.wardName} optical lattice stabilized! Ready for the next foundry chamber.`
+          : `All ${WARD_BLUEPRINTS.length} Crucible Catoptric chambers stabilized at full brilliance!`;
+
+        if (unlockedBp) {
+          this.dom.resultUnlockText.textContent = `Unlocked Ward ${unlockedRoman} — ${unlockedBp.name}!`;
+          this.dom.resultUnlockBanner.classList.remove('is-hidden');
         } else {
-          overlaySubtitle.textContent = `${this.wardName} stabilized! Score: ${this.score}`;
+          this.dom.resultUnlockBanner.classList.add('is-hidden');
         }
-        btnStartLabel.textContent = hasNext ? 'Next Ward' : 'Play Again';
+
+        this.dom.resultTime.textContent = this.formatTimer(this.elapsedTime);
+        this.dom.resultSeals.textContent = `${seals.powered}/${seals.total}`;
+        this.dom.resultProgress.textContent = '100%';
+        this.dom.resultScore.textContent = this.score.toLocaleString();
+
+        this.dom.btnResultNext.classList.remove('is-hidden');
+        this.dom.btnResultNextLabel.textContent = hasNext ? `Next: Ward ${['I', 'II', 'III', 'IV', 'V'][this.ward] || this.ward + 1}` : 'Replay Campaign';
+        this.dom.btnResultRetryLabel.textContent = 'Retry Ward';
       } else if (this.state === GameState.GAME_OVER) {
-        this.setMenuView(MenuView.HOME);
-        overlayEyebrow.textContent = 'Containment Broken';
-        overlayTitle.textContent = 'FURNACE OVERFLOW';
-        overlaySubtitle.textContent = `Final Score: ${this.score}`;
-        btnStartLabel.textContent = 'Play Again';
+        this.setMenuView(MenuView.RESULT);
+        const roman = ['I', 'II', 'III', 'IV', 'V'][this.ward - 1] || String(this.ward);
+        const seals = this.environment.getSealProgress();
+
+        this.dom.resultView.classList.add('result-panel--defeat');
+        this.dom.resultView.classList.remove('result-panel--victory');
+        this.dom.resultUnlockBanner.classList.add('is-hidden');
+        this.dom.resultEyebrow.textContent = `Ward ${roman} — Containment Breach`;
+        this.dom.resultTitle.textContent = 'FURNACE OVERFLOW';
+        this.dom.resultSubtitle.textContent =
+          this.failureReason || 'Crucible containment pressure exceeded safe limits before sealing the ward.';
+
+        this.dom.resultTime.textContent = this.formatTimer(this.elapsedTime);
+        this.dom.resultSeals.textContent = `${seals.powered}/${seals.total}`;
+        this.dom.resultProgress.textContent = `${this.environment.getPuzzleProgress()}%`;
+        this.dom.resultScore.textContent = this.score.toLocaleString();
+
+        this.dom.btnResultNext.classList.add('is-hidden');
+        this.dom.btnResultRetryLabel.textContent = 'Retry Ward';
       } else {
         overlayEyebrow.textContent = 'Aether & Ember Foundry • Mirror Ward';
         overlayTitle.textContent = 'CRUCIBLE CATOPTRIC';
@@ -5119,7 +5247,11 @@
       }
 
       if (code === 'Escape') {
-        if (this.state !== GameState.RUNNING && this.menuView !== MenuView.HOME) {
+        if (this.state === GameState.READY && this.menuView !== MenuView.HOME) {
+          this.setMenuView(MenuView.HOME);
+          return;
+        }
+        if (this.state === GameState.PAUSED && this.menuView !== MenuView.HOME) {
           this.setMenuView(MenuView.HOME);
           return;
         }
@@ -5175,20 +5307,27 @@
         }
       }
 
-      if (code === 'Enter' && this.menuView === MenuView.HOME) {
-        if (activeTag !== 'BUTTON') {
-          if (this.state === GameState.READY || this.state === GameState.GAME_OVER) {
-            event.preventDefault();
-            this.audio.playChime(520, 0.12, 0.06);
-            this.start();
-            return;
-          }
-          if (this.state === GameState.WARD_CLEARED) {
-            event.preventDefault();
-            this.audio.playChime(560, 0.12, 0.06);
-            this.advanceToNextWard();
-            return;
-          }
+      if (code === 'Enter' && activeTag !== 'BUTTON') {
+        if (this.state === GameState.READY && this.menuView === MenuView.HOME) {
+          event.preventDefault();
+          this.audio.playChime(520, 0.12, 0.06);
+          this.start();
+          return;
+        }
+        if (this.state === GameState.GAME_OVER && this.menuView === MenuView.RESULT) {
+          event.preventDefault();
+          this.audio.playChime(460, 0.1, 0.05);
+          this.resetWorld(false);
+          this.setMenuView(MenuView.HOME);
+          this.setState(GameState.RUNNING);
+          this.audio.playFurnaceIgnite();
+          return;
+        }
+        if (this.state === GameState.WARD_CLEARED && this.menuView === MenuView.RESULT) {
+          event.preventDefault();
+          this.audio.playChime(560, 0.12, 0.06);
+          this.advanceToNextWard();
+          return;
         }
       }
 
@@ -5352,6 +5491,45 @@
       }
 
       this.environment.update(dt, this.player);
+
+      // Check Wrong-Beam Receiver Overload & Containment Timer limits
+      const wrongHit = this.environment.receptors.some((r) => r.wrongBeamHit);
+      if (wrongHit) {
+        const prevHeat = this.overloadHeat;
+        this.overloadHeat = Math.min(1, this.overloadHeat + dt * 0.22);
+        if (prevHeat <= 0.05 && this.overloadHeat > 0.05) {
+          this.audio.playOverloadWarning();
+          this.environment.showToast('Arc Mismatch! Redirect beam off the wrong receiver!', 2.2);
+        }
+        if (this.overloadHeat >= 1) {
+          this.failureReason = 'Arc resonance overload triggered by mismatched beam energy hitting a receiver.';
+          this.audio.playGameOver();
+          this.setState(GameState.GAME_OVER);
+          return;
+        }
+      } else if (this.overloadHeat > 0) {
+        this.overloadHeat = Math.max(0, this.overloadHeat - dt * 0.35);
+      }
+
+      const activeBp = this.environment.blueprint;
+      if (activeBp && activeBp.timeLimit) {
+        const remaining = activeBp.timeLimit - this.elapsedTime;
+        const ceilRem = Math.ceil(remaining);
+        if (ceilRem <= 10 && ceilRem >= 1 && ceilRem !== this.lastCountdownWarn) {
+          this.lastCountdownWarn = ceilRem;
+          this.audio.playOverloadWarning();
+          if (ceilRem === 10) {
+            this.environment.showToast('Warning: 10s until Furnace Overflow!', 2.0);
+          }
+        }
+        if (remaining <= 0) {
+          this.failureReason = `Containment timer expired in ${this.wardName} before the Ward Gate was unsealed.`;
+          this.audio.playGameOver();
+          this.setState(GameState.GAME_OVER);
+          return;
+        }
+      }
+
       this.syncHud();
 
       // Update player sunlight-prism trail snapshots
@@ -5386,7 +5564,8 @@
       const isPlaying =
         this.state === GameState.RUNNING ||
         this.state === GameState.PAUSED ||
-        this.state === GameState.WARD_CLEARED;
+        this.state === GameState.WARD_CLEARED ||
+        this.state === GameState.GAME_OVER;
 
       this.foundry.render(ctx, this.menuTime, isPlaying, isPlaying && this.ward === 1);
 
@@ -5400,6 +5579,7 @@
           this.grabbedParabolic
         );
         this.renderPlayer(ctx);
+        this.renderDangerFeedback(ctx);
       }
 
       if (this.settings.telemetry) {
@@ -5454,6 +5634,31 @@
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#7be3ff';
       ctx.stroke();
+      ctx.restore();
+    }
+
+    renderDangerFeedback(ctx) {
+      const bp = this.environment.blueprint;
+      const limit = bp && bp.timeLimit ? bp.timeLimit : null;
+      const remaining = limit ? Math.max(0, limit - this.elapsedTime) : Infinity;
+      const timerRatio = remaining <= 20 ? 1 - remaining / 20 : 0;
+      const intensity = Math.max(this.overloadHeat, timerRatio * 0.85);
+      if (intensity <= 0.04) return;
+
+      const pulse = 0.65 + Math.sin(this.menuTime * 8) * 0.35;
+      ctx.save();
+      const grad = ctx.createRadialGradient(
+        CONFIG.LOGICAL_WIDTH * 0.5,
+        CONFIG.LOGICAL_HEIGHT * 0.5,
+        CONFIG.LOGICAL_HEIGHT * 0.32,
+        CONFIG.LOGICAL_WIDTH * 0.5,
+        CONFIG.LOGICAL_HEIGHT * 0.5,
+        CONFIG.LOGICAL_WIDTH * 0.58
+      );
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(1, `rgba(255, 53, 71, ${0.42 * intensity * pulse})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, CONFIG.LOGICAL_WIDTH, CONFIG.LOGICAL_HEIGHT);
       ctx.restore();
     }
 

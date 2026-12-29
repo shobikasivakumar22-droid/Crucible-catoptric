@@ -295,6 +295,69 @@
               </button>
             </div>
           </section>
+
+          <!-- Victory & Failure Result Screen -->
+          <section id="result-view" class="menu-panel result-panel metallic-panel is-hidden" aria-label="Ward Result">
+            <span class="panel-bolt panel-bolt--tl" aria-hidden="true"></span>
+            <span class="panel-bolt panel-bolt--tr" aria-hidden="true"></span>
+            <span class="panel-bolt panel-bolt--bl" aria-hidden="true"></span>
+            <span class="panel-bolt panel-bolt--br" aria-hidden="true"></span>
+
+            <div id="result-emblem" class="result-emblem" aria-hidden="true">
+              <span class="result-emblem__ring result-emblem__ring--outer"></span>
+              <span class="result-emblem__ring result-emblem__ring--inner"></span>
+              <span class="result-emblem__core"></span>
+            </div>
+
+            <p id="result-eyebrow" class="menu-eyebrow">Ward Sealed</p>
+            <h2 id="result-title" class="menu-title result-title">CHAMBER CLEARED</h2>
+            <p id="result-subtitle" class="menu-subtitle">The Crucible resonates at full brilliance.</p>
+
+            <div id="result-unlock-banner" class="result-unlock-banner is-hidden">
+              <span class="result-unlock-dot" aria-hidden="true"></span>
+              <span id="result-unlock-text">Ward II — Reflector Workshop Unlocked!</span>
+            </div>
+
+            <div class="result-stats" aria-label="Run summary">
+              <div class="result-stat">
+                <span class="result-stat__label">Time</span>
+                <span id="result-time" class="result-stat__value">00:00</span>
+              </div>
+              <div class="result-stat">
+                <span class="result-stat__label">Seals</span>
+                <span id="result-seals" class="result-stat__value">0/0</span>
+              </div>
+              <div class="result-stat">
+                <span class="result-stat__label">Progress</span>
+                <span id="result-progress" class="result-stat__value">0%</span>
+              </div>
+              <div class="result-stat">
+                <span class="result-stat__label">Total Score</span>
+                <span id="result-score" class="result-stat__value">0</span>
+              </div>
+            </div>
+
+            <div class="result-actions">
+              <button id="btn-result-next" class="glow-btn glow-btn--primary" type="button">
+                <span class="glow-btn__sheen" aria-hidden="true"></span>
+                <span id="btn-result-next-label" class="glow-btn__label">Next Ward</span>
+              </button>
+
+              <button id="btn-result-retry" class="glow-btn glow-btn--azure" type="button">
+                <span class="glow-btn__sheen" aria-hidden="true"></span>
+                <span id="btn-result-retry-label" class="glow-btn__label">Retry Ward</span>
+              </button>
+
+              <div class="result-actions__sub">
+                <button id="btn-result-levels" class="glow-btn glow-btn--ghost" type="button">
+                  <span class="glow-btn__label">Select Ward</span>
+                </button>
+                <button id="btn-result-menu" class="glow-btn glow-btn--ghost" type="button">
+                  <span class="glow-btn__label">Main Menu</span>
+                </button>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </main>
