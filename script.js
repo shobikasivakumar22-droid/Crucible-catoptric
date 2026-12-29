@@ -62,7 +62,7 @@
   });
 
   /**
-   * Blueprints for the 4 playable steampunk foundry halls.
+   * Blueprints for the 5 playable steampunk foundry halls.
    * Each hall contains solid iron walls/pillars, walkable platforms/catwalks,
    * glowing furnaces (beam emitters), rotatable catoptric mirrors, steam valves,
    * blast shutters, optical receptors, and a ward exit gate.
@@ -1687,9 +1687,11 @@
             const p = this.parabolics[j];
             if (!p.rail) {
               this.pushCircleOutOfRect(p, m);
+              this.moveParabolic(p, p.x, p.y);
             }
           }
         }
+        this.resolvePlayerCollisions(player);
         this.recomputeBeams();
       }
 
@@ -4508,7 +4510,7 @@
       if (this.dom.btnResultRetry) {
         this.dom.btnResultRetry.addEventListener('click', () => {
           this.audio.playChime(460, 0.1, 0.05);
-          this.resetWorld(this.state === GameState.WARD_CLEARED);
+          this.resetWorld('retry');
           this.setMenuView(MenuView.HOME);
           this.setState(GameState.RUNNING);
           this.audio.playFurnaceIgnite();
@@ -4937,11 +4939,16 @@
       }
     }
 
-    resetWorld(preserveScore = false) {
-      if (!preserveScore) {
+    resetWorld(mode = 'fresh') {
+      if (mode === 'retry') {
+        this.score = this.wardStartScore;
+      } else if (mode === 'advance') {
+        this.wardStartScore = this.score;
+      } else {
         this.score = 0;
+        this.wardStartScore = 0;
       }
-      this.wardStartScore = this.score;
+      this.lastResult = null;
       this.newlyUnlockedWard = null;
       this.elapsedTime = 0;
       this.overloadHeat = 0;
@@ -5010,7 +5017,7 @@
         const bp = WARD_BLUEPRINTS[0];
         this.selectWard(bp.ward, bp.name);
       }
-      this.resetWorld(false);
+      this.resetWorld('fresh');
       this.setMenuView(MenuView.HOME);
       this.setState(GameState.RUNNING);
       this.audio.playFurnaceIgnite();
@@ -5019,7 +5026,7 @@
     restartCurrentWard() {
       if (this.state !== GameState.RUNNING && this.state !== GameState.PAUSED) return;
       this.audio.playFurnaceIgnite();
-      this.resetWorld(true);
+      this.resetWorld('retry');
       this.setMenuView(MenuView.HOME);
       this.setState(GameState.RUNNING);
     }
@@ -5028,7 +5035,7 @@
       const nextWard = this.ward < WARD_BLUEPRINTS.length ? this.ward + 1 : 1;
       const nextBp = WARD_BLUEPRINTS[nextWard - 1];
       this.selectWard(nextWard, nextBp.name);
-      this.resetWorld(nextWard !== 1);
+      this.resetWorld(nextWard !== 1 ? 'advance' : 'fresh');
       this.setMenuView(MenuView.HOME);
       this.setState(GameState.RUNNING);
       this.audio.playFurnaceIgnite();
@@ -5051,7 +5058,7 @@
     }
 
     resetToMenu() {
-      this.resetWorld(false);
+      this.resetWorld('fresh');
       this.setMenuView(MenuView.HOME);
       this.setState(GameState.READY);
     }
@@ -5460,10 +5467,16 @@
         return;
       }
 
-      if (hover && hover.kind === 'gate' && !hover.item.open) {
-        this.audio.playDenied();
-        this.environment.addRipple(hover.item.x, hover.item.y, 40, '#ff3547');
-        this.environment.showToast('Power all Optical Seals to unlock the Ward Gate');
+      if (hover && hover.kind === 'gate') {
+        if (!hover.item.open) {
+          this.audio.playDenied();
+          this.environment.addRipple(hover.item.x, hover.item.y, 40, '#ff3547');
+          this.environment.showToast('Power all Optical Seals to unlock the Ward Gate');
+          return;
+        }
+        this.moveTarget = { x: hover.item.x, y: hover.item.y, interact: null };
+        this.stallTimer = 0;
+        this.environment.addRipple(hover.item.x, hover.item.y, 34, '#5eead4');
         return;
       }
 
@@ -5648,7 +5661,11 @@
         }
 
         if (code === 'KeyQ' && !event.repeat) {
-          if (this.environment.interactNearest(this.player, -1)) {
+          const result = this.environment.interactNearest(this.player, -1);
+          if (typeof result === 'number') {
+            this.score += result;
+          }
+          if (result) {
             this.syncHud();
           }
           return;
@@ -5678,7 +5695,7 @@
         if (this.state === GameState.GAME_OVER && this.menuView === MenuView.RESULT) {
           event.preventDefault();
           this.audio.playChime(460, 0.1, 0.05);
-          this.resetWorld(false);
+          this.resetWorld('retry');
           this.setMenuView(MenuView.HOME);
           this.setState(GameState.RUNNING);
           this.audio.playFurnaceIgnite();
@@ -5762,7 +5779,11 @@
           const { kind, item, dir } = this.moveTarget.interact;
           this.moveTarget = null;
           if (kind === 'mirror') {
-            this.environment.rotateMirror(item, dir);
+            if (item.linkedSwitchId) {
+              this.environment.nudgeLinkedSwitch(item);
+            } else {
+              this.environment.rotateMirror(item, dir);
+            }
           } else if (kind === 'parabolic') {
             this.environment.rotateParabolic(item, dir);
           } else if (kind === 'valve') {
