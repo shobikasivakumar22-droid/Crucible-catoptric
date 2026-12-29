@@ -764,6 +764,12 @@ body {
   color: var(--text-muted);
 }
 
+.level-card--finale {
+  grid-column: 1 / -1;
+  border-color: rgba(255, 107, 26, 0.52);
+  background: linear-gradient(145deg, rgba(46, 18, 16, 0.94), rgba(16, 16, 28, 0.96));
+}
+
 /* Settings List */
 .settings-list {
   display: flex;

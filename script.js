@@ -319,6 +319,98 @@
       ],
       gate: { x: 420, y: 188, radius: 24 },
     },
+    {
+      ward: 5,
+      name: 'Crucible Core',
+      ambientCore: true,
+      subtitle: 'Master the Crucible Core: harmonize 4 furnaces, 10 mirrors, active slag hazards & 4 vault receivers.',
+      spawn: { x: 145, y: 395 },
+      platforms: [
+        { x: 35, y: 36, w: 890, h: 120, label: 'UPPER HEARTH RING' },
+        { x: 145, y: 176, w: 670, h: 186, label: 'CRUCIBLE CORE REACTOR' },
+        { x: 35, y: 382, w: 890, h: 122, label: 'LOWER SLAG BASIN' },
+      ],
+      walls: [
+        { x: 825, y: 128, w: 92, h: 24, style: 'boiler' },
+        { x: 825, y: 406, w: 92, h: 24, style: 'boiler' },
+        { x: 42, y: 406, w: 92, h: 24, style: 'boiler' },
+        { x: 42, y: 128, w: 92, h: 24, style: 'boiler' },
+        { x: 375, y: 210, w: 34, h: 98, style: 'pillar' },
+        { x: 525, y: 192, w: 28, h: 66, style: 'boiler' },
+      ],
+      slagCrusts: [
+        { id: 'slag_m1', x: 199, y: 318, w: 32, h: 36, meltable: true, activeSlag: true },
+        { id: 'slag_m2', x: 378, y: 127, w: 34, h: 36, meltable: true, activeSlag: true },
+        { id: 'slag_m3', x: 639, y: 185, w: 32, h: 36, meltable: true, activeSlag: true },
+        { id: 'slag_h1', x: 750, y: 188, w: 68, h: 30, meltable: false },
+        { id: 'slag_h2', x: 138, y: 204, w: 46, h: 32, meltable: false },
+      ],
+      movingObstacles: [
+        { id: 'mob1', x1: 600, y1: 436, x2: 600, y2: 376, w: 28, h: 54, speed: 0.95, phase: 0, style: 'slag' },
+        { id: 'mob2', x1: 262, y1: 290, x2: 325, y2: 290, w: 54, h: 28, speed: 0.95, phase: 0.35, style: 'slag' },
+      ],
+      shutters: [
+        { id: 's1', x: 410, y: 368, w: 22, h: 54, open: false },
+        { id: 's2', x: 248, y: 435, w: 22, h: 54, open: false },
+        { id: 's3', x: 250, y: 68, w: 22, h: 54, open: false },
+      ],
+      valves: [
+        { id: 'v1', x: 420, y: 326, radius: 18, targetShutter: 's1', active: false, color: 'solar' },
+        { id: 'v2', x: 258, y: 355, radius: 18, targetShutter: 's2', active: false, color: 'solar' },
+        { id: 'v3', x: 260, y: 146, radius: 18, targetShutter: 's3', active: false, color: 'aether' },
+        { id: 'sw_west', x: 142, y: 316, radius: 19, targetMirrors: ['m1', 'm4'], active: false, color: 'solar' },
+        { id: 'sw_core1', x: 420, y: 442, radius: 19, targetMirrors: ['m2', 'm6', 'm9'], active: false, color: 'aether' },
+        { id: 'sw_north', x: 538, y: 142, radius: 19, targetMirrors: ['m5', 'm8'], active: false, color: 'solar' },
+        { id: 'sw_east', x: 778, y: 382, radius: 19, targetMirrors: ['m3', 'm7'], active: false, color: 'solar' },
+      ],
+      furnaces: [
+        { id: 'f1', x: 70, y: 270, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
+        { id: 'f2', x: 480, y: 46, dirX: 0, dirY: 1, type: 'solar', radius: 24 },
+        { id: 'f3', x: 480, y: 492, dirX: 0, dirY: -1, type: 'solar', radius: 24 },
+        { id: 'f4', x: 890, y: 270, dirX: -1, dirY: 0, type: 'aether', radius: 24 },
+      ],
+      mirrors: [
+        { id: 'm1', x: 215, y: 270, angleIndex: 2, radius: 18 }, // sw_west: -1 (+3) -> 1 (\) -> South
+        { id: 'm2', x: 215, y: 395, angleIndex: 3, radius: 18 }, // sw_core1: +2 -> 1 (\) -> East
+        { id: 'm3', x: 725, y: 462, angleIndex: 0, radius: 18 }, // sw_east: +1 -> 1 (\) -> East
+        { id: 'm4', x: 480, y: 145, angleIndex: 0, radius: 18 }, // sw_west: -1 (+3) -> 3 (/) -> West
+        { id: 'm5', x: 325, y: 145, angleIndex: 2, radius: 18 }, // sw_north: +1 -> 3 (/) -> South
+        { id: 'm6', x: 325, y: 462, angleIndex: 1, radius: 18 }, // sw_core1: +2 -> 3 (/) -> West
+        { id: 'm7', x: 655, y: 338, angleIndex: 2, radius: 18 }, // sw_east: +1 -> 3 (/) -> North
+        { id: 'm8', x: 655, y: 95, angleIndex: 2, radius: 18 },  // sw_north: +1 -> 3 (/) -> East
+        { id: 'm9', x: 575, y: 270, angleIndex: 3, radius: 18 }, // sw_core1: +2 -> 1 (\) -> North
+        { id: 'm10', x: 575, y: 95, angleIndex: 3, radius: 18 }, // Manual mirror [E]/[Q]: +2 -> 1 (\) -> West
+      ],
+      parabolics: [
+        {
+          id: 'p1',
+          x: 780,
+          y: 395,
+          angleIndex: 12, // Rail dish; slide to (725, 395) & aim 6 (135 deg) -> South to m3
+          aperture: 32,
+          focalLength: 175,
+          radius: 24,
+          rail: { x1: 635, y1: 395, x2: 790, y2: 395 },
+        },
+        {
+          id: 'p2',
+          x: 635,
+          y: 326,
+          angleIndex: 8, // Free-moving dish; move to (480, 338) & aim 2 (45 deg) -> East to m7
+          aperture: 32,
+          focalLength: 320,
+          radius: 24,
+          rail: null,
+        },
+      ],
+      receptors: [
+        { id: 'r1', x: 885, y: 95, type: 'solar', radius: 22, powered: false },
+        { id: 'r2', x: 885, y: 462, type: 'solar', radius: 22, powered: false },
+        { id: 'r3', x: 105, y: 462, type: 'solar', radius: 22, powered: false },
+        { id: 'r4', x: 105, y: 95, type: 'aether', radius: 22, powered: false },
+      ],
+      gate: { x: 480, y: 270, radius: 26 },
+    },
   ];
 
   /**
@@ -1294,7 +1386,7 @@
             this.showToast('Cooling Slag Crust melted by sunlight!');
           }
         } else if (c.meltProgress > 0) {
-          c.meltProgress = Math.max(0, c.meltProgress - dt * 0.35);
+          c.meltProgress = Math.max(0, c.meltProgress - dt * (c.activeSlag ? 0.62 : 0.35));
         }
       }
 
@@ -2025,6 +2117,7 @@
 
     render(ctx, time, player, hoverTarget, moveTarget, grabbedParabolic) {
       this.renderHallFloor(ctx);
+      this.renderCrucibleCoreBackdrop(ctx, time);
       this.renderPlatforms(ctx);
       this.renderParabolicRails(ctx);
       this.renderTutorialTargets(ctx, time);
@@ -2072,6 +2165,54 @@
       ctx.strokeStyle = 'rgba(212, 150, 58, 0.48)';
       ctx.lineWidth = 2.5;
       ctx.strokeRect(pad, pad, w, h);
+      ctx.restore();
+    }
+
+    renderCrucibleCoreBackdrop(ctx, time) {
+      if (!this.blueprint || !this.blueprint.ambientCore) return;
+      const cx = this.gate.x;
+      const cy = this.gate.y;
+      const pulse = 0.78 + Math.sin(time * 2.8) * 0.22;
+
+      ctx.save();
+      const aura = ctx.createRadialGradient(cx, cy, 18, cx, cy, 240);
+      aura.addColorStop(0, `rgba(255, 130, 38, ${0.24 * pulse})`);
+      aura.addColorStop(0.45, `rgba(230, 52, 42, ${0.14 * pulse})`);
+      aura.addColorStop(0.8, 'rgba(56, 189, 248, 0.05)');
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 240, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Diagonal magma & aether floor conduits radiating from core toward all 4 vault corners
+      ctx.lineWidth = 2;
+      for (let i = 0; i < this.receptors.length; i += 1) {
+        const r = this.receptors[i];
+        ctx.strokeStyle =
+          r.type === 'aether'
+            ? `rgba(56, 189, 248, ${0.16 * pulse})`
+            : `rgba(255, 148, 48, ${0.18 * pulse})`;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(r.x, r.y);
+        ctx.stroke();
+      }
+
+      // Concentric brass crucible furnace rings beneath the central core
+      [68, 118, 168].forEach((radius, idx) => {
+        ctx.strokeStyle =
+          idx === 1
+            ? `rgba(56, 189, 248, ${0.24 * pulse})`
+            : `rgba(255, 184, 77, ${0.22 * pulse})`;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash(idx % 2 === 0 ? [12, 8] : [6, 10]);
+        ctx.lineDashOffset = (idx % 2 === 0 ? -1 : 1) * time * (18 + idx * 6);
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
       ctx.restore();
     }
 
@@ -2317,22 +2458,31 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Piston body
-        const pulse = 0.72 + Math.sin(time * 6 + i * 1.4) * 0.24;
+        // Piston / Active Slag Skimmer body
+        const isSlag = m.style === 'slag';
+        const pulse = 0.72 + Math.sin(time * (isSlag ? 8 : 6) + i * 1.4) * 0.24;
         const grad = ctx.createLinearGradient(m.x, m.y, m.x + m.w, m.y + m.h);
-        grad.addColorStop(0, '#5a3928');
-        grad.addColorStop(0.5, '#2d232b');
-        grad.addColorStop(1, '#16131c');
+        if (isSlag) {
+          grad.addColorStop(0, '#6a2416');
+          grad.addColorStop(0.5, '#351419');
+          grad.addColorStop(1, '#180c12');
+        } else {
+          grad.addColorStop(0, '#5a3928');
+          grad.addColorStop(0.5, '#2d232b');
+          grad.addColorStop(1, '#16131c');
+        }
 
         ctx.fillStyle = grad;
         ctx.fillRect(m.x, m.y, m.w, m.h);
 
-        ctx.strokeStyle = `rgba(255, 168, 76, ${0.85 * pulse})`;
+        ctx.strokeStyle = isSlag
+          ? `rgba(255, 96, 38, ${0.92 * pulse})`
+          : `rgba(255, 168, 76, ${0.85 * pulse})`;
         ctx.lineWidth = 2;
         ctx.strokeRect(m.x, m.y, m.w, m.h);
 
         // Inner hazard stripe & heated piston core
-        ctx.fillStyle = `rgba(255, 110, 36, ${0.58 * pulse})`;
+        ctx.fillStyle = isSlag ? `rgba(255, 68, 28, ${0.76 * pulse})` : `rgba(255, 110, 36, ${0.58 * pulse})`;
         if (m.w >= m.h) {
           ctx.fillRect(m.x + 6, m.y + m.h * 0.5 - 3, m.w - 12, 6);
         } else {
@@ -3143,7 +3293,10 @@
       } else if (kind === 'movingObstacle') {
         cx = item.cx;
         cy = item.cy;
-        label = 'Oscillating Piston Baffle • Periodically blocks beams and passage';
+        label =
+          item.style === 'slag'
+            ? 'Active Molten Slag Skimmer • Periodically sweeps beam path'
+            : 'Oscillating Piston Baffle • Periodically blocks beams and passage';
       } else if (kind === 'receptor') {
         const pal = BEAM_COLORS[item.type] || BEAM_COLORS.solar;
         const pct = Math.round(item.chargeProgress * 100);
@@ -3789,7 +3942,7 @@
         overlayTitle.textContent = hasNext ? 'CHAMBER CLEARED' : 'FOUNDRY MASTERED';
         overlaySubtitle.textContent = hasNext
           ? `${this.wardName} stabilized! Score: ${this.score}`
-          : `All four Crucible Catoptric wards sealed! Final Score: ${this.score}`;
+          : `All ${WARD_BLUEPRINTS.length} Crucible Catoptric wards sealed! Final Score: ${this.score}`;
         btnStartLabel.textContent = hasNext ? 'Next Ward' : 'Play Again';
       } else if (this.state === GameState.GAME_OVER) {
         this.setMenuView(MenuView.HOME);
