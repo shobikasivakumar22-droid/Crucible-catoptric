@@ -4185,6 +4185,7 @@
       this.mouse = { x: -100, y: -100, active: false, hovered: null };
       this.moveTarget = null;
       this.dragState = null;
+      this.touchTap = null;
       this.suppressNextClick = false;
       this.grabbedParabolic = null;
       this.stallTimer = 0;
@@ -4210,6 +4211,9 @@
       this.handleCanvasMouseMove = this.onCanvasMouseMove.bind(this);
       this.handleCanvasMouseLeave = this.onCanvasMouseLeave.bind(this);
       this.handleCanvasWheel = this.onCanvasWheel.bind(this);
+      this.handleCanvasTouchStart = this.onCanvasTouchStart.bind(this);
+      this.handleCanvasTouchMove = this.onCanvasTouchMove.bind(this);
+      this.handleCanvasTouchEnd = this.onCanvasTouchEnd.bind(this);
     }
 
     createInitialPlayer() {
@@ -4371,6 +4375,9 @@
       this.dom.canvas.addEventListener('mousemove', this.handleCanvasMouseMove);
       this.dom.canvas.addEventListener('mouseleave', this.handleCanvasMouseLeave);
       this.dom.canvas.addEventListener('wheel', this.handleCanvasWheel, { passive: false });
+      this.dom.canvas.addEventListener('touchstart', this.handleCanvasTouchStart, { passive: false });
+      this.dom.canvas.addEventListener('touchmove', this.handleCanvasTouchMove, { passive: false });
+      this.dom.canvas.addEventListener('touchend', this.handleCanvasTouchEnd, { passive: false });
 
       this.dom.btnStart.addEventListener('click', () => {
         this.audio.playChime(520, 0.12, 0.06);
@@ -5310,6 +5317,41 @@
         this.environment.rotateParabolic(item, event.shiftKey ? -1 : 1);
         this.syncHud();
       }
+    }
+
+    onCanvasTouchStart(event) {
+      if (this.state !== GameState.RUNNING || !event.touches || event.touches.length === 0) return;
+      const touch = event.touches[0];
+      event.preventDefault();
+      this.touchTap = { x: touch.clientX, y: touch.clientY, dragged: false };
+      this.onCanvasMouseDown({ button: 0, clientX: touch.clientX, clientY: touch.clientY });
+    }
+
+    onCanvasTouchMove(event) {
+      if (this.state !== GameState.RUNNING || !event.touches || event.touches.length === 0) return;
+      const touch = event.touches[0];
+      event.preventDefault();
+      if (this.touchTap && Math.hypot(touch.clientX - this.touchTap.x, touch.clientY - this.touchTap.y) > 8) {
+        this.touchTap.dragged = true;
+      }
+      this.onCanvasMouseMove({ clientX: touch.clientX, clientY: touch.clientY });
+    }
+
+    onCanvasTouchEnd(event) {
+      if (this.state !== GameState.RUNNING) return;
+      event.preventDefault();
+      if (this.dragState) {
+        this.onWindowMouseUp({ button: 0, shiftKey: false });
+        this.suppressNextClick = false;
+        this.touchTap = null;
+        return;
+      }
+      if (this.touchTap && !this.touchTap.dragged) {
+        const { x, y } = this.touchTap;
+        this.suppressNextClick = false;
+        this.onCanvasClick({ clientX: x, clientY: y, shiftKey: false });
+      }
+      this.touchTap = null;
     }
 
     onCanvasMouseMove(event) {
