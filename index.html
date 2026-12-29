@@ -245,6 +245,39 @@
             <div class="settings-list">
               <div class="setting-row">
                 <div class="setting-info">
+                  <span class="setting-name">Master Volume</span>
+                  <span class="setting-hint">Controls overall chimes, switches &amp; ambience level</span>
+                </div>
+                <div class="volume-control">
+                  <input id="range-volume" class="foundry-slider" type="range" min="0" max="100" step="5" value="85" aria-label="Master Volume" />
+                  <span id="volume-value" class="volume-value">85%</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-name">Forge Sound</span>
+                  <span class="setting-hint">Master mute/unmute for all foundry audio</span>
+                </div>
+                <button id="toggle-audio" class="toggle-btn is-on" type="button" aria-pressed="true">
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                  <span class="toggle-text">On</span>
+                </button>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-name">Foundry Ambience</span>
+                  <span class="setting-hint">Continuous furnace roar, bellows drone &amp; hearth crackle</span>
+                </div>
+                <button id="toggle-ambience" class="toggle-btn is-on" type="button" aria-pressed="true">
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                  <span class="toggle-text">On</span>
+                </button>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
                   <span class="setting-name">Furnace Intensity</span>
                   <span class="setting-hint">Controls ember density, steam plumes &amp; hearth bloom</span>
                 </div>
@@ -253,17 +286,6 @@
                   <button class="seg-btn is-active" type="button" data-setting="intensity" data-value="medium">Med</button>
                   <button class="seg-btn" type="button" data-setting="intensity" data-value="high">High</button>
                 </div>
-              </div>
-
-              <div class="setting-row">
-                <div class="setting-info">
-                  <span class="setting-name">Forge Audio</span>
-                  <span class="setting-hint">Synthesized brass chimes on mirrors, valves &amp; gates</span>
-                </div>
-                <button id="toggle-audio" class="toggle-btn is-on" type="button" aria-pressed="true">
-                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                  <span class="toggle-text">On</span>
-                </button>
               </div>
 
               <div class="setting-row">
@@ -290,9 +312,82 @@
             </div>
 
             <div class="submenu-footer">
-              <button id="btn-settings-back" class="glow-btn glow-btn--ghost" type="button">
-                <span class="glow-btn__label">Back to Menu</span>
+              <button id="btn-settings-reset" class="glow-btn glow-btn--ghost" type="button">
+                <span class="glow-btn__label">Reset Defaults</span>
               </button>
+              <button id="btn-settings-back" class="glow-btn glow-btn--primary" type="button">
+                <span class="glow-btn__sheen" aria-hidden="true"></span>
+                <span id="btn-settings-back-label" class="glow-btn__label">Back to Menu</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Dedicated Pause Menu View -->
+          <section id="pause-view" class="menu-panel pause-panel metallic-panel is-hidden" aria-label="Pause Menu">
+            <span class="panel-bolt panel-bolt--tl" aria-hidden="true"></span>
+            <span class="panel-bolt panel-bolt--tr" aria-hidden="true"></span>
+            <span class="panel-bolt panel-bolt--bl" aria-hidden="true"></span>
+            <span class="panel-bolt panel-bolt--br" aria-hidden="true"></span>
+
+            <div class="menu-crest" aria-hidden="true">
+              <span class="crest-line crest-line--blue"></span>
+              <span class="crest-gem"></span>
+              <span class="crest-line crest-line--orange"></span>
+            </div>
+
+            <p id="pause-eyebrow" class="menu-eyebrow">Ward I &mdash; Ember Hearth</p>
+            <h2 class="menu-title pause-title">WARD PAUSED</h2>
+            <p class="menu-subtitle">The crucible holds its flame. Resume, restart, or recalibrate your instruments.</p>
+
+            <div class="pause-stats" aria-label="Current chamber telemetry">
+              <div class="result-stat">
+                <span class="result-stat__label">Time</span>
+                <span id="pause-time" class="result-stat__value">00:00</span>
+              </div>
+              <div class="result-stat">
+                <span class="result-stat__label">Seals</span>
+                <span id="pause-seals" class="result-stat__value">0/1</span>
+              </div>
+              <div class="result-stat">
+                <span class="result-stat__label">Progress</span>
+                <span id="pause-progress" class="result-stat__value">0%</span>
+              </div>
+              <div class="result-stat">
+                <span class="result-stat__label">Actions</span>
+                <span id="pause-actions" class="result-stat__value">0</span>
+              </div>
+            </div>
+
+            <nav class="menu-actions pause-actions" aria-label="Pause menu options">
+              <button id="btn-pause-resume" class="glow-btn glow-btn--primary" type="button">
+                <span class="glow-btn__sheen" aria-hidden="true"></span>
+                <span class="glow-btn__label">Resume Game</span>
+              </button>
+
+              <button id="btn-pause-restart" class="glow-btn glow-btn--azure" type="button">
+                <span class="glow-btn__sheen" aria-hidden="true"></span>
+                <span class="glow-btn__label">Restart Ward</span>
+              </button>
+
+              <button id="btn-pause-settings" class="glow-btn glow-btn--crimson" type="button">
+                <span class="glow-btn__sheen" aria-hidden="true"></span>
+                <span class="glow-btn__label">Settings &amp; Audio</span>
+              </button>
+
+              <button id="btn-pause-menu" class="glow-btn glow-btn--ghost pause-menu-exit" type="button">
+                <span class="glow-btn__label">Return to Main Menu</span>
+              </button>
+            </nav>
+
+            <div class="pause-audio-bar">
+              <button id="btn-pause-mute" class="toggle-btn is-on" type="button" aria-pressed="true">
+                <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                <span class="toggle-text">Sound On</span>
+              </button>
+              <div class="volume-control">
+                <input id="pause-volume-range" class="foundry-slider" type="range" min="0" max="100" step="5" value="85" aria-label="Quick Volume" />
+                <span id="pause-volume-value" class="volume-value">85%</span>
+              </div>
             </div>
           </section>
 

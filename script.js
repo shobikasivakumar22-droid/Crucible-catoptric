@@ -14,6 +14,7 @@
     HOME: 'HOME',
     LEVELS: 'LEVELS',
     SETTINGS: 'SETTINGS',
+    PAUSE: 'PAUSE',
     RESULT: 'RESULT',
   });
 
@@ -448,7 +449,10 @@
   class ForgeAudio {
     constructor() {
       this.ctx = null;
+      this.masterGain = null;
       this.enabled = true;
+      this.ambienceEnabled = true;
+      this.masterVolume = 0.85;
       this.ambienceMode = 'menu';
       this.ambienceNodes = null;
       this.noiseBuffer = null;
@@ -465,6 +469,11 @@
       }
       if (this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
+      }
+      if (!this.masterGain) {
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.setValueAtTime(this.enabled ? this.masterVolume : 0.0001, this.ctx.currentTime);
+        this.masterGain.connect(this.ctx.destination);
       }
       if (!this.noiseBuffer) {
         const sampleRate = this.ctx.sampleRate;
@@ -484,9 +493,35 @@
 
     setEnabled(enabled) {
       this.enabled = Boolean(enabled);
+      if (this.masterGain && this.ctx) {
+        const target = this.enabled ? Math.max(0.0001, this.masterVolume) : 0.0001;
+        this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
+      }
       if (this.ambienceNodes && this.ctx) {
-        const target = this.enabled ? this.getAmbienceGainForMode(this.ambienceMode) : 0.0001;
-        this.ambienceNodes.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.18);
+        const targetAmb =
+          this.enabled && this.ambienceEnabled
+            ? this.getAmbienceGainForMode(this.ambienceMode)
+            : 0.0001;
+        this.ambienceNodes.master.gain.setTargetAtTime(targetAmb, this.ctx.currentTime, 0.18);
+      }
+    }
+
+    setVolume(level) {
+      this.masterVolume = Math.max(0, Math.min(1, Number(level) || 0));
+      if (this.masterGain && this.ctx) {
+        const target = this.enabled ? Math.max(0.0001, this.masterVolume) : 0.0001;
+        this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.05);
+      }
+    }
+
+    setAmbienceEnabled(enabled) {
+      this.ambienceEnabled = Boolean(enabled);
+      if (this.ambienceNodes && this.ctx) {
+        const targetAmb =
+          this.enabled && this.ambienceEnabled
+            ? this.getAmbienceGainForMode(this.ambienceMode)
+            : 0.0001;
+        this.ambienceNodes.master.gain.setTargetAtTime(targetAmb, this.ctx.currentTime, 0.22);
       }
     }
 
@@ -499,18 +534,19 @@
     setAmbienceMode(mode) {
       this.ambienceMode = mode;
       if (!this.ctx || !this.ambienceNodes) return;
-      const target = this.enabled ? this.getAmbienceGainForMode(mode) : 0.0001;
+      const target =
+        this.enabled && this.ambienceEnabled ? this.getAmbienceGainForMode(mode) : 0.0001;
       this.ambienceNodes.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
     }
 
     startAmbience() {
-      if (!this.ctx || !this.noiseBuffer || this.ambienceNodes) return;
+      if (!this.ctx || !this.noiseBuffer || !this.masterGain || this.ambienceNodes) return;
       const ctx = this.ctx;
       const now = ctx.currentTime;
 
       const master = ctx.createGain();
       master.gain.setValueAtTime(0.0001, now);
-      master.connect(ctx.destination);
+      master.connect(this.masterGain);
 
       // Deep foundry bellows drone (54 Hz + 81 Hz fifth)
       const droneFilter = ctx.createBiquadFilter();
@@ -607,7 +643,7 @@
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.masterGain || ctx.destination);
       osc.start(now);
       osc.stop(now + duration + 0.02);
     }
@@ -635,7 +671,7 @@
 
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.masterGain || ctx.destination);
       src.start(now);
       src.stop(now + duration + 0.02);
     }
@@ -4139,6 +4175,8 @@
       this.settings = {
         intensity: 'medium',
         audio: true,
+        ambience: true,
+        volume: 85,
         reducedMotion: false,
         telemetry: false,
       };
@@ -4236,6 +4274,19 @@
         menuView: document.getElementById('menu-view'),
         levelsView: document.getElementById('levels-view'),
         settingsView: document.getElementById('settings-view'),
+        pauseView: document.getElementById('pause-view'),
+        pauseEyebrow: document.getElementById('pause-eyebrow'),
+        pauseTime: document.getElementById('pause-time'),
+        pauseSeals: document.getElementById('pause-seals'),
+        pauseProgress: document.getElementById('pause-progress'),
+        pauseActions: document.getElementById('pause-actions'),
+        btnPauseResume: document.getElementById('btn-pause-resume'),
+        btnPauseRestart: document.getElementById('btn-pause-restart'),
+        btnPauseSettings: document.getElementById('btn-pause-settings'),
+        btnPauseMenu: document.getElementById('btn-pause-menu'),
+        btnPauseMute: document.getElementById('btn-pause-mute'),
+        pauseVolumeRange: document.getElementById('pause-volume-range'),
+        pauseVolumeValue: document.getElementById('pause-volume-value'),
         resultView: document.getElementById('result-view'),
         resultEmblem: document.getElementById('result-emblem'),
         resultEyebrow: document.getElementById('result-eyebrow'),
@@ -4278,6 +4329,11 @@
         btnResetProgress: document.getElementById('btn-reset-progress'),
         btnLevelsPlay: document.getElementById('btn-levels-play'),
         btnSettingsBack: document.getElementById('btn-settings-back'),
+        btnSettingsBackLabel: document.getElementById('btn-settings-back-label'),
+        btnSettingsReset: document.getElementById('btn-settings-reset'),
+        rangeVolume: document.getElementById('range-volume'),
+        volumeValue: document.getElementById('volume-value'),
+        toggleAmbience: document.getElementById('toggle-ambience'),
         levelCards: Array.from(document.querySelectorAll('.level-card')),
         levelsProgressText: document.getElementById('levels-progress-text'),
         levelsUnlockedText: document.getElementById('levels-unlocked-text'),
@@ -4355,8 +4411,80 @@
 
       this.dom.btnSettingsBack.addEventListener('click', () => {
         this.audio.playChime(310, 0.08, 0.04);
-        this.setMenuView(MenuView.HOME);
+        this.setMenuView(this.state === GameState.PAUSED ? MenuView.PAUSE : MenuView.HOME);
       });
+
+      if (this.dom.btnSettingsReset) {
+        this.dom.btnSettingsReset.addEventListener('click', () => {
+          this.settings = {
+            intensity: 'medium',
+            audio: true,
+            ambience: true,
+            volume: 85,
+            reducedMotion: false,
+            telemetry: false,
+          };
+          this.applySettings();
+          this.saveSettings();
+          this.audio.playChime(440, 0.09, 0.05);
+        });
+      }
+
+      if (this.dom.btnPauseResume) {
+        this.dom.btnPauseResume.addEventListener('click', () => {
+          this.audio.playChime(520, 0.1, 0.05);
+          this.resume();
+        });
+      }
+      if (this.dom.btnPauseRestart) {
+        this.dom.btnPauseRestart.addEventListener('click', () => {
+          this.restartCurrentWard();
+        });
+      }
+      if (this.dom.btnPauseSettings) {
+        this.dom.btnPauseSettings.addEventListener('click', () => {
+          this.audio.playChime(390, 0.08, 0.05);
+          this.setMenuView(MenuView.SETTINGS);
+        });
+      }
+      if (this.dom.btnPauseMenu) {
+        this.dom.btnPauseMenu.addEventListener('click', () => {
+          this.audio.playChime(310, 0.08, 0.04);
+          this.resetToMenu();
+        });
+      }
+      if (this.dom.btnPauseMute) {
+        this.dom.btnPauseMute.addEventListener('click', () => {
+          this.settings.audio = !this.settings.audio;
+          this.applySettings();
+          this.saveSettings();
+          if (this.settings.audio) {
+            this.audio.playChime(520, 0.08, 0.05);
+          }
+        });
+      }
+
+      const handleVolumeChange = (value) => {
+        this.settings.volume = Math.max(0, Math.min(100, Number(value) || 0));
+        this.applySettings();
+        this.saveSettings();
+      };
+      if (this.dom.rangeVolume) {
+        this.dom.rangeVolume.addEventListener('input', (e) => handleVolumeChange(e.target.value));
+      }
+      if (this.dom.pauseVolumeRange) {
+        this.dom.pauseVolumeRange.addEventListener('input', (e) => handleVolumeChange(e.target.value));
+      }
+      if (this.dom.toggleAmbience) {
+        this.dom.toggleAmbience.addEventListener('click', () => {
+          this.settings.ambience = !this.settings.ambience;
+          this.applySettings();
+          this.saveSettings();
+          if (this.settings.audio) {
+            this.audio.playChime(460, 0.08, 0.045);
+          }
+        });
+      }
 
       if (this.dom.btnResultNext) {
         this.dom.btnResultNext.addEventListener('click', () => {
@@ -4461,6 +4589,12 @@
           if (typeof parsed.audio === 'boolean') {
             this.settings.audio = parsed.audio;
           }
+          if (typeof parsed.ambience === 'boolean') {
+            this.settings.ambience = parsed.ambience;
+          }
+          if (typeof parsed.volume === 'number' && !Number.isNaN(parsed.volume)) {
+            this.settings.volume = Math.max(0, Math.min(100, Math.round(parsed.volume)));
+          }
           if (typeof parsed.reducedMotion === 'boolean') {
             this.settings.reducedMotion = parsed.reducedMotion;
           }
@@ -4486,6 +4620,8 @@
 
     applySettings() {
       this.audio.setEnabled(this.settings.audio);
+      this.audio.setAmbienceEnabled(this.settings.ambience);
+      this.audio.setVolume(this.settings.volume / 100);
       this.foundry.setIntensity(this.settings.intensity);
       this.foundry.setReducedMotion(this.settings.reducedMotion);
       this.environment.setReducedMotion(this.settings.reducedMotion);
@@ -4496,6 +4632,29 @@
       });
 
       this.syncToggleButton(this.dom.toggleAudio, this.settings.audio);
+      if (this.dom.toggleAmbience) {
+        this.syncToggleButton(this.dom.toggleAmbience, this.settings.ambience);
+      }
+      if (this.dom.btnPauseMute) {
+        this.dom.btnPauseMute.classList.toggle('is-on', this.settings.audio);
+        this.dom.btnPauseMute.setAttribute('aria-pressed', String(this.settings.audio));
+        const muteText = this.dom.btnPauseMute.querySelector('.toggle-text');
+        if (muteText) {
+          muteText.textContent = this.settings.audio ? 'Sound On' : 'Sound Off';
+        }
+      }
+      if (this.dom.rangeVolume) {
+        this.dom.rangeVolume.value = String(this.settings.volume);
+      }
+      if (this.dom.volumeValue) {
+        this.dom.volumeValue.textContent = `${this.settings.volume}%`;
+      }
+      if (this.dom.pauseVolumeRange) {
+        this.dom.pauseVolumeRange.value = String(this.settings.volume);
+      }
+      if (this.dom.pauseVolumeValue) {
+        this.dom.pauseVolumeValue.textContent = `${this.settings.volume}%`;
+      }
       this.syncToggleButton(this.dom.toggleMotion, this.settings.reducedMotion);
       this.syncToggleButton(this.dom.toggleTelemetry, this.settings.telemetry);
     }
@@ -4756,8 +4915,15 @@
       this.dom.menuView.classList.toggle('is-hidden', view !== MenuView.HOME);
       this.dom.levelsView.classList.toggle('is-hidden', view !== MenuView.LEVELS);
       this.dom.settingsView.classList.toggle('is-hidden', view !== MenuView.SETTINGS);
+      if (this.dom.pauseView) {
+        this.dom.pauseView.classList.toggle('is-hidden', view !== MenuView.PAUSE);
+      }
       if (this.dom.resultView) {
         this.dom.resultView.classList.toggle('is-hidden', view !== MenuView.RESULT);
+      }
+      if (this.dom.btnSettingsBackLabel) {
+        this.dom.btnSettingsBackLabel.textContent =
+          this.state === GameState.PAUSED ? 'Back to Pause' : 'Back to Menu';
       }
       if (view === MenuView.LEVELS || view === MenuView.HOME) {
         this.syncProgressionUI();
@@ -4847,6 +5013,7 @@
       if (this.state !== GameState.RUNNING && this.state !== GameState.PAUSED) return;
       this.audio.playFurnaceIgnite();
       this.resetWorld(true);
+      this.setMenuView(MenuView.HOME);
       this.setState(GameState.RUNNING);
     }
 
@@ -4991,11 +5158,24 @@
       this.dom.canvas.style.cursor = 'default';
 
       if (this.state === GameState.PAUSED) {
-        this.setMenuView(MenuView.HOME);
-        overlayEyebrow.textContent = `Ward ${this.ward} — ${this.wardName}`;
-        overlayTitle.textContent = 'WARD PAUSED';
-        overlaySubtitle.textContent = 'The crucible holds its flame. Resume or adjust your foundry settings.';
-        btnStartLabel.textContent = 'Resume Game';
+        this.setMenuView(MenuView.PAUSE);
+        const roman = ['I', 'II', 'III', 'IV', 'V'][this.ward - 1] || String(this.ward);
+        const seals = this.environment.getSealProgress();
+        if (this.dom.pauseEyebrow) {
+          this.dom.pauseEyebrow.textContent = `Ward ${roman} — ${this.wardName}`;
+        }
+        if (this.dom.pauseTime) {
+          this.dom.pauseTime.textContent = this.formatTimer(this.elapsedTime);
+        }
+        if (this.dom.pauseSeals) {
+          this.dom.pauseSeals.textContent = `${seals.powered}/${seals.total}`;
+        }
+        if (this.dom.pauseProgress) {
+          this.dom.pauseProgress.textContent = `${this.environment.getPuzzleProgress()}%`;
+        }
+        if (this.dom.pauseActions) {
+          this.dom.pauseActions.textContent = String(this.environment.mirrorActions || 0);
+        }
       } else if (this.state === GameState.WARD_CLEARED) {
         this.setMenuView(MenuView.RESULT);
         const hasNext = this.ward < WARD_BLUEPRINTS.length;
@@ -5390,8 +5570,8 @@
           this.setMenuView(MenuView.HOME);
           return;
         }
-        if (this.state === GameState.PAUSED && this.menuView !== MenuView.HOME) {
-          this.setMenuView(MenuView.HOME);
+        if (this.state === GameState.PAUSED && this.menuView !== MenuView.PAUSE) {
+          this.setMenuView(MenuView.PAUSE);
           return;
         }
         if (this.state === GameState.RUNNING || this.state === GameState.PAUSED) {
