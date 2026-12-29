@@ -236,67 +236,88 @@
     },
     {
       ward: 4,
-      name: 'Solar Crucible',
-      subtitle: 'Position both parabolic dishes and open the twin shutters to seal the Solar Crucible.',
-      spawn: { x: 480, y: 165 },
+      name: 'Furnace Labyrinth',
+      subtitle: 'Outmaneuver oscillating pistons, align coupled 45° switches & both dishes to power all 3 vault seals.',
+      spawn: { x: 105, y: 318 },
       platforms: [
-        { x: 145, y: 55, w: 670, h: 95, label: 'UPPER CROWN GALLERY' },
-        { x: 300, y: 215, w: 360, h: 110, label: 'CENTRAL CRUCIBLE CORE' },
-        { x: 75, y: 390, w: 760, h: 100, label: 'FOUNDATION HEARTH' },
+        { x: 40, y: 40, w: 880, h: 110, label: 'NORTH LABYRINTH GALLERY' },
+        { x: 130, y: 190, w: 700, h: 145, label: 'PISTON CONDUIT CORE' },
+        { x: 40, y: 380, w: 880, h: 120, label: 'LOWER CRUCIBLE VAULT' },
       ],
       walls: [
-        { x: 225, y: 160, w: 90, h: 36, style: 'boiler' },
-        { x: 645, y: 344, w: 90, h: 36, style: 'boiler' },
+        { x: 112, y: 152, w: 34, h: 120, style: 'pillar' },
+        { x: 380, y: 118, w: 80, h: 32, style: 'boiler' },
+        { x: 698, y: 132, w: 38, h: 72, style: 'boiler' },
+        { x: 825, y: 118, w: 95, h: 28, style: 'boiler' },
+        { x: 825, y: 392, w: 95, h: 28, style: 'boiler' },
+        { x: 360, y: 342, w: 26, h: 68, style: 'pillar' },
+        { x: 386, y: 326, w: 72, h: 22, style: 'boiler' },
+        { x: 386, y: 404, w: 72, h: 22, style: 'boiler' },
       ],
       slagCrusts: [
-        { id: 'slag1', x: 440, y: 344, w: 80, h: 36, meltable: false },
-        { id: 'slag2', x: 540, y: 74, w: 30, h: 52, meltable: true },
+        { id: 'slag_m1', x: 304, y: 132, w: 32, h: 36, meltable: true },
+        { id: 'slag_h1', x: 752, y: 124, w: 46, h: 34, meltable: false },
+        { id: 'slag_h2', x: 560, y: 342, w: 72, h: 24, meltable: false },
+      ],
+      movingObstacles: [
+        { id: 'mob1', x1: 235, y1: 196, x2: 335, y2: 196, w: 54, h: 28, speed: 0.9, phase: 0 },
+        { id: 'mob2', x1: 505, y1: 455, x2: 505, y2: 358, w: 28, h: 54, speed: 0.9, phase: 0.35 },
       ],
       shutters: [
-        { id: 's1', x: 705, y: 58, w: 24, h: 86, open: false },
-        { id: 's2', x: 245, y: 395, w: 24, h: 88, open: false },
+        { id: 's1', x: 535, y: 278, w: 22, h: 54, open: false },
+        { id: 's2', x: 158, y: 348, w: 54, h: 22, open: false },
       ],
       valves: [
-        { id: 'v1', x: 210, y: 102, radius: 20, targetShutter: 's1', active: false, color: 'solar' },
-        { id: 'v2', x: 750, y: 440, radius: 20, targetShutter: 's2', active: false, color: 'aether' },
-        { id: 'sw_m1', x: 360, y: 312, radius: 19, targetMirrors: ['m1'], active: false, color: 'solar' },
-        { id: 'sw_m3', x: 600, y: 228, radius: 19, targetMirrors: ['m3'], active: false, color: 'aether' },
+        { id: 'v1', x: 608, y: 215, radius: 18, targetShutter: 's1', active: false, color: 'solar' },
+        { id: 'v2', x: 245, y: 358, radius: 18, targetShutter: 's2', active: false, color: 'solar' },
+        { id: 'sw_a', x: 245, y: 130, radius: 19, targetMirrors: ['m1', 'm4'], active: false, color: 'solar' },
+        { id: 'sw_b', x: 248, y: 280, radius: 19, targetMirrors: ['m2', 'm5'], active: false, color: 'solar' },
+        { id: 'sw_c', x: 605, y: 120, radius: 19, targetMirrors: ['m3', 'm6'], active: false, color: 'solar' },
+        { id: 'sw_d', x: 842, y: 305, radius: 19, targetMirrors: ['m7', 'm8'], active: false, color: 'aether' },
       ],
       furnaces: [
-        { id: 'f1', x: 100, y: 270, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
-        { id: 'f2', x: 860, y: 270, dirX: -1, dirY: 0, type: 'aether', radius: 24 },
+        { id: 'f1', x: 75, y: 85, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
+        { id: 'f2', x: 75, y: 455, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
+        { id: 'f3', x: 885, y: 240, dirX: -1, dirY: 0, type: 'aether', radius: 24 },
       ],
       mirrors: [
-        { id: 'm1', x: 360, y: 270, angleIndex: 2, radius: 18 }, // +45 deg -> 3 (/) -> North
-        { id: 'm3', x: 600, y: 270, angleIndex: 2, radius: 18 }, // +45 deg -> 3 (/) -> South
+        { id: 'm1', x: 320, y: 85, angleIndex: 2, radius: 18 },  // sw_a: -1 (+3) -> 1 (\) -> South
+        { id: 'm2', x: 320, y: 305, angleIndex: 3, radius: 18 }, // sw_b: +2 -> 1 (\) -> East
+        { id: 'm3', x: 660, y: 305, angleIndex: 0, radius: 18 }, // sw_c: +1 -> 1 (\) -> South
+        { id: 'm4', x: 185, y: 455, angleIndex: 0, radius: 18 }, // sw_a: -1 (+3) -> 3 (/) -> North
+        { id: 'm5', x: 185, y: 240, angleIndex: 1, radius: 18 }, // sw_b: +2 -> 3 (/) -> East
+        { id: 'm6', x: 500, y: 85, angleIndex: 2, radius: 18 },  // sw_c: +1 -> 3 (/) -> East
+        { id: 'm7', x: 775, y: 240, angleIndex: 1, radius: 18 }, // sw_d: +2 -> 3 (/) -> South
+        { id: 'm8', x: 775, y: 375, angleIndex: 1, radius: 18 }, // sw_d: +2 -> 3 (/) -> West
       ],
       parabolics: [
         {
           id: 'p1',
-          x: 430,
-          y: 100,
-          angleIndex: 4, // Rail dish; slide to (360, 100) & aim 2 (45 deg) -> East
+          x: 735,
+          y: 455,
+          angleIndex: 12, // Rail dish; slide to (660, 455) & aim 14 (315 deg) -> East into r1
           aperture: 32,
-          focalLength: 145,
+          focalLength: 165,
           radius: 24,
-          rail: { x1: 280, y1: 100, x2: 465, y2: 100 },
+          rail: { x1: 540, y1: 455, x2: 750, y2: 455 },
         },
         {
           id: 'p2',
-          x: 670,
-          y: 440,
-          angleIndex: 12, // Free-moving; slide to (600, 440) & aim 10 (225 deg) -> West
+          x: 560,
+          y: 195,
+          angleIndex: 6, // Free-moving dish; place at (500, 240) & aim 10 (225 deg) -> North to m6
           aperture: 32,
-          focalLength: 145,
+          focalLength: 260,
           radius: 24,
           rail: null,
         },
       ],
       receptors: [
-        { id: 'r1', x: 830, y: 100, type: 'solar', radius: 22, powered: false },
-        { id: 'r2', x: 130, y: 440, type: 'aether', radius: 22, powered: false },
+        { id: 'r1', x: 885, y: 455, type: 'solar', radius: 22, powered: false },
+        { id: 'r2', x: 885, y: 85, type: 'solar', radius: 22, powered: false },
+        { id: 'r3', x: 415, y: 375, type: 'aether', radius: 22, powered: false },
       ],
-      gate: { x: 480, y: 270, radius: 25 },
+      gate: { x: 420, y: 188, radius: 24 },
     },
   ];
 
@@ -918,7 +939,9 @@
       this.platforms = [];
       this.walls = [];
       this.slagCrusts = [];
+      this.movingObstacles = [];
       this.shutters = [];
+      this.motionTime = 0;
       this.valves = [];
       this.furnaces = [];
       this.mirrors = [];
@@ -951,6 +974,20 @@
         melted: false,
         beingHeated: false,
       }));
+      this.motionTime = 0;
+      this.movingObstacles = (bp.movingObstacles || []).map((m) => {
+        const u = 0.5 - 0.5 * Math.cos(m.phase || 0);
+        const cx = m.x1 + (m.x2 - m.x1) * u;
+        const cy = m.y1 + (m.y2 - m.y1) * u;
+        return {
+          ...m,
+          isMovingObstacle: true,
+          cx,
+          cy,
+          x: cx - m.w / 2,
+          y: cy - m.h / 2,
+        };
+      });
       this.shutters = bp.shutters.map((s) => ({
         ...s,
         slideProgress: s.open ? 1 : 0,
@@ -1030,6 +1067,9 @@
         if (!this.slagCrusts[i].melted) {
           solids.push(this.slagCrusts[i]);
         }
+      }
+      for (let i = 0; i < this.movingObstacles.length; i += 1) {
+        solids.push(this.movingObstacles[i]);
       }
       for (let i = 0; i < this.shutters.length; i += 1) {
         if (!this.shutters[i].open) {
@@ -1211,6 +1251,27 @@
         } else if (valve.active) {
           valve.spinAngle += dt * 1.8;
         }
+      }
+
+      // Update oscillating foundry piston obstacles & recompute optical rays live
+      if (this.movingObstacles.length > 0) {
+        this.motionTime += dt;
+        for (let i = 0; i < this.movingObstacles.length; i += 1) {
+          const m = this.movingObstacles[i];
+          const u = 0.5 - 0.5 * Math.cos(this.motionTime * m.speed + (m.phase || 0));
+          m.cx = m.x1 + (m.x2 - m.x1) * u;
+          m.cy = m.y1 + (m.y2 - m.y1) * u;
+          m.x = m.cx - m.w / 2;
+          m.y = m.cy - m.h / 2;
+          this.pushCircleOutOfRect(player, m);
+          for (let j = 0; j < this.parabolics.length; j += 1) {
+            const p = this.parabolics[j];
+            if (!p.rail) {
+              this.pushCircleOutOfRect(p, m);
+            }
+          }
+        }
+        this.recomputeBeams();
       }
 
       // Update cooling slag crusts (meltable crusts liquefy under focused sunlight)
@@ -1453,6 +1514,13 @@
         const c = this.slagCrusts[i];
         if (!c.melted && mx >= c.x - 4 && mx <= c.x + c.w + 4 && my >= c.y - 4 && my <= c.y + c.h + 4) {
           return { kind: 'slag', item: c };
+        }
+      }
+
+      for (let i = 0; i < this.movingObstacles.length; i += 1) {
+        const m = this.movingObstacles[i];
+        if (mx >= m.x - 4 && mx <= m.x + m.w + 4 && my >= m.y - 4 && my <= m.y + m.h + 4) {
+          return { kind: 'movingObstacle', item: m };
         }
       }
 
@@ -1966,6 +2034,7 @@
       this.renderGate(ctx, time, hoverTarget);
       this.renderWalls(ctx);
       this.renderSlagCrusts(ctx, time);
+      this.renderMovingObstacles(ctx, time);
       this.renderShutters(ctx, time);
       this.renderBeams(ctx, time);
       this.renderFocalFlares(ctx, time);
@@ -2220,6 +2289,68 @@
           ctx.fillStyle = '#ffd166';
           ctx.fillRect(bx, by, barW * heat, 5);
         }
+      }
+      ctx.restore();
+    }
+
+    renderMovingObstacles(ctx, time) {
+      if (!this.movingObstacles || this.movingObstacles.length === 0) return;
+      ctx.save();
+      for (let i = 0; i < this.movingObstacles.length; i += 1) {
+        const m = this.movingObstacles[i];
+
+        // Overhead piston guide track
+        ctx.strokeStyle = 'rgba(212, 150, 58, 0.28)';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(m.x1, m.y1);
+        ctx.lineTo(m.x2, m.y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(18, 16, 24, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(m.x1, m.y1);
+        ctx.lineTo(m.x2, m.y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Piston body
+        const pulse = 0.72 + Math.sin(time * 6 + i * 1.4) * 0.24;
+        const grad = ctx.createLinearGradient(m.x, m.y, m.x + m.w, m.y + m.h);
+        grad.addColorStop(0, '#5a3928');
+        grad.addColorStop(0.5, '#2d232b');
+        grad.addColorStop(1, '#16131c');
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(m.x, m.y, m.w, m.h);
+
+        ctx.strokeStyle = `rgba(255, 168, 76, ${0.85 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(m.x, m.y, m.w, m.h);
+
+        // Inner hazard stripe & heated piston core
+        ctx.fillStyle = `rgba(255, 110, 36, ${0.58 * pulse})`;
+        if (m.w >= m.h) {
+          ctx.fillRect(m.x + 6, m.y + m.h * 0.5 - 3, m.w - 12, 6);
+        } else {
+          ctx.fillRect(m.x + m.w * 0.5 - 3, m.y + 6, 6, m.h - 12);
+        }
+
+        // Brass corner rivets
+        ctx.fillStyle = '#ffd166';
+        [
+          [m.x + 4, m.y + 4],
+          [m.x + m.w - 4, m.y + 4],
+          [m.x + 4, m.y + m.h - 4],
+          [m.x + m.w - 4, m.y + m.h - 4],
+        ].forEach(([rx, ry]) => {
+          ctx.beginPath();
+          ctx.arc(rx, ry, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
       ctx.restore();
     }
@@ -3009,6 +3140,10 @@
         } else {
           label = 'Hardened Slag Crust • Blocks sunlight and movement';
         }
+      } else if (kind === 'movingObstacle') {
+        cx = item.cx;
+        cy = item.cy;
+        label = 'Oscillating Piston Baffle • Periodically blocks beams and passage';
       } else if (kind === 'receptor') {
         const pal = BEAM_COLORS[item.type] || BEAM_COLORS.solar;
         const pct = Math.round(item.chargeProgress * 100);
@@ -3842,6 +3977,13 @@
             ? 'Cooling Slag Crust — focus golden sunlight onto it to melt'
             : 'Hardened Slag Crust — blocks light and movement'
         );
+        return;
+      }
+
+      if (hover && hover.kind === 'movingObstacle') {
+        this.audio.playDenied();
+        this.environment.addRipple(hover.item.cx, hover.item.cy, 44, '#ff9c47');
+        this.environment.showToast('Oscillating Piston Baffle — time beams with its open stroke');
         return;
       }
 
