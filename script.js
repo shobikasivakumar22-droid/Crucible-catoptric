@@ -166,57 +166,73 @@
     },
     {
       ward: 3,
-      name: 'Specular Kiln',
-      subtitle: 'Focus the Solar Hearth with the rail parabolic dish while aligning the Aether mirrors.',
-      spawn: { x: 250, y: 385 },
+      name: 'Molten Chamber',
+      subtitle: 'Route dual sunbeams across 5 mirrors, burn through cooling slag crusts, and align both parabolic dishes.',
+      spawn: { x: 480, y: 278 },
       platforms: [
-        { x: 55, y: 60, w: 840, h: 105, label: 'HIGH KILN CATWALK' },
-        { x: 185, y: 215, w: 430, h: 110, label: 'CENTRAL BOILER DECK' },
-        { x: 65, y: 365, w: 830, h: 105, label: 'SLAG RUNWAY' },
+        { x: 45, y: 55, w: 870, h: 100, label: 'UPPER SLAG BRIDGE' },
+        { x: 140, y: 205, w: 680, h: 120, label: 'MOLTEN SMELTER CORE' },
+        { x: 45, y: 375, w: 870, h: 110, label: 'CRUCIBLE BASIN' },
       ],
       walls: [
-        { x: 190, y: 165, w: 120, h: 34, style: 'boiler' },
-        { x: 465, y: 240, w: 34, h: 110, style: 'pillar' },
+        { x: 140, y: 220, w: 36, h: 110, style: 'pillar' },
+        { x: 790, y: 158, w: 36, h: 150, style: 'boiler' },
       ],
       slagCrusts: [
-        { id: 'slag1', x: 650, y: 185, w: 66, h: 46, meltable: false },
-        { id: 'slag2', x: 585, y: 394, w: 32, h: 52, meltable: true },
+        { id: 'slag_h1', x: 165, y: 162, w: 76, h: 38, meltable: false },
+        { id: 'slag_h2', x: 745, y: 332, w: 76, h: 38, meltable: false },
+        { id: 'slag_m1', x: 284, y: 162, w: 32, h: 38, meltable: true },
+        { id: 'slag_m2', x: 399, y: 158, w: 32, h: 40, meltable: true },
       ],
       shutters: [
-        { id: 's1', x: 695, y: 68, w: 24, h: 86, open: false },
+        { id: 's1', x: 540, y: 340, w: 80, h: 22, open: false },
+        { id: 's2', x: 642, y: 162, w: 76, h: 22, open: false },
       ],
       valves: [
-        { id: 'v1', x: 250, y: 270, radius: 20, targetShutter: 's1', active: false, color: 'aether' },
-        { id: 'sw_m1', x: 355, y: 140, radius: 19, targetMirrors: ['m1'], active: false, color: 'solar' },
-        { id: 'sw_m3', x: 520, y: 295, radius: 19, targetMirrors: ['m3'], active: false, color: 'aether' },
-        { id: 'sw_m4', x: 615, y: 140, radius: 19, targetMirrors: ['m4'], active: false, color: 'aether' },
+        { id: 'v1', x: 485, y: 228, radius: 18, targetShutter: 's1', active: false, color: 'solar' },
+        { id: 'v2', x: 755, y: 265, radius: 18, targetShutter: 's2', active: false, color: 'solar' },
+        { id: 'sw_12', x: 225, y: 130, radius: 19, targetMirrors: ['m1', 'm2'], active: false, color: 'solar' },
+        { id: 'sw_m3', x: 525, y: 298, radius: 19, targetMirrors: ['m3'], active: false, color: 'solar' },
+        { id: 'sw_45', x: 535, y: 130, radius: 19, targetMirrors: ['m4', 'm5'], active: false, color: 'solar' },
       ],
       furnaces: [
-        { id: 'f1', x: 110, y: 110, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
-        { id: 'f2', x: 855, y: 260, dirX: -1, dirY: 0, type: 'aether', radius: 24 },
+        { id: 'f1', x: 95, y: 100, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
+        { id: 'f2', x: 95, y: 435, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
       ],
       mirrors: [
-        { id: 'm1', x: 410, y: 110, angleIndex: 0, radius: 18 }, // +45 deg -> 1 (\) -> South
-        { id: 'm3', x: 560, y: 260, angleIndex: 0, radius: 18 }, // +45 deg -> 1 (\) -> North
-        { id: 'm4', x: 560, y: 110, angleIndex: 2, radius: 18 }, // +45 deg -> 3 (/) -> East
+        { id: 'm1', x: 300, y: 100, angleIndex: 0, radius: 18 }, // 1x +45 deg via sw_12 -> 1 (\) -> South
+        { id: 'm2', x: 300, y: 265, angleIndex: 0, radius: 18 }, // 1x +45 deg via sw_12 -> 1 (\) -> East
+        { id: 'm3', x: 580, y: 265, angleIndex: 0, radius: 18 }, // 1x +45 deg via sw_m3 -> 1 (\) -> South
+        { id: 'm4', x: 415, y: 100, angleIndex: 2, radius: 18 }, // 1x +45 deg via sw_45 -> 3 (/) -> East
+        { id: 'm5', x: 680, y: 100, angleIndex: 0, radius: 18 }, // 1x +45 deg via sw_45 -> 1 (\) -> South
       ],
       parabolics: [
         {
           id: 'p1',
-          x: 335,
-          y: 420,
-          angleIndex: 12, // Rail dish; slide to (410, 420) & aim 14 (315 deg) -> East
+          x: 665,
+          y: 435,
+          angleIndex: 12, // Rail dish; slide to (580, 435) & aim 14 (315 deg) -> East
           aperture: 32,
-          focalLength: 130,
+          focalLength: 135,
           radius: 24,
-          rail: { x1: 315, y1: 420, x2: 510, y2: 420 },
+          rail: { x1: 495, y1: 435, x2: 685, y2: 435 },
+        },
+        {
+          id: 'p2',
+          x: 330,
+          y: 395,
+          angleIndex: 8, // Free-moving long-focus dish; move to (415, 435) & aim 10 (225 deg) -> North
+          aperture: 32,
+          focalLength: 220,
+          radius: 24,
+          rail: null,
         },
       ],
       receptors: [
-        { id: 'r1', x: 830, y: 420, type: 'solar', radius: 22, powered: false },
-        { id: 'r2', x: 830, y: 110, type: 'aether', radius: 22, powered: false },
+        { id: 'r1', x: 855, y: 435, type: 'solar', radius: 22, powered: false },
+        { id: 'r2', x: 680, y: 265, type: 'solar', radius: 22, powered: false },
       ],
-      gate: { x: 115, y: 420, radius: 24 },
+      gate: { x: 855, y: 100, radius: 24 },
     },
     {
       ward: 4,
