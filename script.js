@@ -26,8 +26,11 @@
     PLAYER_SPEED: 265,
     PLAYER_ACCEL: 2100,
     PLAYER_FRICTION: 15,
-    INTERACT_RADIUS: 72,
-    CLICK_INTERACT_RADIUS: 120,
+    INTERACT_RADIUS: 76,
+    CLICK_INTERACT_RADIUS: 125,
+    PARABOLIC_DEFAULT_APERTURE: 32,
+    PARABOLIC_DEFAULT_FOCAL: 130,
+    SUNLIGHT_OFFSETS: Object.freeze([-6, 0, 6]),
     MAX_BEAM_BOUNCES: 10,
   });
 
@@ -64,11 +67,11 @@
     {
       ward: 1,
       name: 'Ember Hearth',
-      subtitle: 'Rotate the brass mirrors and engage the steam valve to seal the Solar Receptor.',
+      subtitle: 'Align the mirror, slide the parabolic dish onto the beam, and open the steam shutter.',
       spawn: { x: 110, y: 420 },
       platforms: [
         { x: 40, y: 60, w: 490, h: 120, label: 'NORTH CATWALK' },
-        { x: 200, y: 340, w: 340, h: 120, label: 'HEARTH DECK' },
+        { x: 200, y: 340, w: 365, h: 120, label: 'HEARTH DECK' },
         { x: 730, y: 70, w: 180, h: 390, label: 'SEAL GALLERY' },
       ],
       walls: [
@@ -79,24 +82,35 @@
         { id: 's1', x: 650, y: 355, w: 24, h: 90, open: false },
       ],
       valves: [
-        { id: 'v1', x: 270, y: 400, radius: 20, targetShutter: 's1', active: false, color: 'solar' },
+        { id: 'v1', x: 260, y: 400, radius: 20, targetShutter: 's1', active: false, color: 'solar' },
       ],
       furnaces: [
         { id: 'f1', x: 96, y: 120, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
       ],
       mirrors: [
         { id: 'm1', x: 460, y: 120, angleIndex: 0, radius: 18 }, // needs 1 (\) -> South
-        { id: 'm2', x: 460, y: 400, angleIndex: 2, radius: 18 }, // needs 1 (\) -> East
+      ],
+      parabolics: [
+        {
+          id: 'p1',
+          x: 380,
+          y: 400,
+          angleIndex: 12, // 270 deg (North); needs 14 (315 deg / -45 deg) at x=460
+          aperture: 32,
+          focalLength: 130,
+          radius: 24,
+          rail: { x1: 350, y1: 400, x2: 535, y2: 400 },
+        },
       ],
       receptors: [
-        { id: 'r1', x: 820, y: 400, type: 'solar', radius: 20, powered: false },
+        { id: 'r1', x: 820, y: 400, type: 'solar', radius: 22, powered: false },
       ],
       gate: { x: 820, y: 135, radius: 24 },
     },
     {
       ward: 2,
       name: 'Prism Vault',
-      subtitle: 'Redirect the Azure Aether furnace across the upper prism bridge and unlock the vault shutter.',
+      subtitle: 'Bounce the Aether beam across the vault and position the free-rolling parabolic reflector.',
       spawn: { x: 220, y: 430 },
       platforms: [
         { x: 55, y: 60, w: 530, h: 110, label: 'UPPER PRISM BRIDGE' },
@@ -119,17 +133,28 @@
       mirrors: [
         { id: 'm1', x: 105, y: 110, angleIndex: 0, radius: 18 }, // needs 3 (/) -> East
         { id: 'm2', x: 520, y: 110, angleIndex: 0, radius: 18 }, // needs 1 (\) -> South
-        { id: 'm3', x: 520, y: 390, angleIndex: 2, radius: 18 }, // needs 1 (\) -> East
+      ],
+      parabolics: [
+        {
+          id: 'p1',
+          x: 595,
+          y: 390,
+          angleIndex: 12, // Free-moving; move to (520, 390) & aim 14 (315 deg)
+          aperture: 32,
+          focalLength: 130,
+          radius: 24,
+          rail: null,
+        },
       ],
       receptors: [
-        { id: 'r1', x: 830, y: 390, type: 'aether', radius: 20, powered: false },
+        { id: 'r1', x: 830, y: 390, type: 'aether', radius: 22, powered: false },
       ],
       gate: { x: 830, y: 120, radius: 24 },
     },
     {
       ward: 3,
       name: 'Specular Kiln',
-      subtitle: 'Align both the Solar Hearth and Azure Condenser in separate kiln bays.',
+      subtitle: 'Focus the Solar Hearth with the rail parabolic dish while aligning the Aether mirrors.',
       spawn: { x: 250, y: 385 },
       platforms: [
         { x: 55, y: 60, w: 840, h: 105, label: 'HIGH KILN CATWALK' },
@@ -152,20 +177,31 @@
       ],
       mirrors: [
         { id: 'm1', x: 410, y: 110, angleIndex: 2, radius: 18 }, // needs 1 (\) -> South
-        { id: 'm2', x: 410, y: 420, angleIndex: 0, radius: 18 }, // needs 1 (\) -> East
         { id: 'm3', x: 560, y: 260, angleIndex: 2, radius: 18 }, // needs 1 (\) -> North
         { id: 'm4', x: 560, y: 110, angleIndex: 0, radius: 18 }, // needs 3 (/) -> East
       ],
+      parabolics: [
+        {
+          id: 'p1',
+          x: 335,
+          y: 420,
+          angleIndex: 12, // Rail dish; slide to (410, 420) & aim 14 (315 deg) -> East
+          aperture: 32,
+          focalLength: 130,
+          radius: 24,
+          rail: { x1: 315, y1: 420, x2: 510, y2: 420 },
+        },
+      ],
       receptors: [
-        { id: 'r1', x: 830, y: 420, type: 'solar', radius: 20, powered: false },
-        { id: 'r2', x: 830, y: 110, type: 'aether', radius: 20, powered: false },
+        { id: 'r1', x: 830, y: 420, type: 'solar', radius: 22, powered: false },
+        { id: 'r2', x: 830, y: 110, type: 'aether', radius: 22, powered: false },
       ],
       gate: { x: 115, y: 420, radius: 24 },
     },
     {
       ward: 4,
       name: 'Solar Crucible',
-      subtitle: 'Open both steam shutters and cross the Solar & Aether beams around the Crucible Core.',
+      subtitle: 'Position both parabolic dishes and open the twin shutters to seal the Solar Crucible.',
       spawn: { x: 480, y: 165 },
       platforms: [
         { x: 145, y: 55, w: 670, h: 95, label: 'UPPER CROWN GALLERY' },
@@ -190,13 +226,33 @@
       ],
       mirrors: [
         { id: 'm1', x: 360, y: 270, angleIndex: 1, radius: 18 }, // needs 3 (/) -> North
-        { id: 'm2', x: 360, y: 100, angleIndex: 0, radius: 18 }, // needs 3 (/) -> East
         { id: 'm3', x: 600, y: 270, angleIndex: 1, radius: 18 }, // needs 3 (/) -> South
-        { id: 'm4', x: 600, y: 440, angleIndex: 0, radius: 18 }, // needs 3 (/) -> West
+      ],
+      parabolics: [
+        {
+          id: 'p1',
+          x: 430,
+          y: 100,
+          angleIndex: 4, // Rail dish; slide to (360, 100) & aim 2 (45 deg) -> East
+          aperture: 32,
+          focalLength: 145,
+          radius: 24,
+          rail: { x1: 280, y1: 100, x2: 465, y2: 100 },
+        },
+        {
+          id: 'p2',
+          x: 670,
+          y: 440,
+          angleIndex: 12, // Free-moving; slide to (600, 440) & aim 10 (225 deg) -> West
+          aperture: 32,
+          focalLength: 145,
+          radius: 24,
+          rail: null,
+        },
       ],
       receptors: [
-        { id: 'r1', x: 830, y: 100, type: 'solar', radius: 20, powered: false },
-        { id: 'r2', x: 130, y: 440, type: 'aether', radius: 20, powered: false },
+        { id: 'r1', x: 830, y: 100, type: 'solar', radius: 22, powered: false },
+        { id: 'r2', x: 130, y: 440, type: 'aether', radius: 22, powered: false },
       ],
       gate: { x: 480, y: 270, radius: 25 },
     },
@@ -804,8 +860,8 @@
   /**
    * 2D Foundry Hall Environment:
    * Manages walkable platforms, solid iron walls/boilers, animated blast shutters,
-   * steam valve switches, furnace emitters, smooth-turning catoptric mirror panels,
-   * raycasted light beams, optical receptor locks, and interactive visual feedback.
+   * steam valve switches, furnace emitters, flat catoptric mirrors, movable
+   * parabolic reflectors with analytic ray-parabola optics, and solar receivers.
    */
   class FoundryEnvironment {
     constructor(audio) {
@@ -817,9 +873,11 @@
       this.valves = [];
       this.furnaces = [];
       this.mirrors = [];
+      this.parabolics = [];
       this.receptors = [];
       this.gate = { x: 820, y: 135, radius: 24, open: false, openProgress: 0 };
       this.beams = [];
+      this.focalHits = [];
       this.ripples = [];
       this.floatingLabels = [];
       this.toastMessage = '';
@@ -847,15 +905,26 @@
         visualSteps: m.angleIndex,
         displayAngle: (m.angleIndex * Math.PI) / 4,
       }));
+      this.parabolics = (bp.parabolics || []).map((p) => ({
+        ...p,
+        aperture: p.aperture || CONFIG.PARABOLIC_DEFAULT_APERTURE,
+        focalLength: p.focalLength || CONFIG.PARABOLIC_DEFAULT_FOCAL,
+        visualSteps: p.angleIndex,
+        displayAngle: (p.angleIndex * Math.PI) / 8,
+        litBySunlight: false,
+      }));
       this.receptors = bp.receptors.map((r) => ({
         ...r,
+        hitCount: 0,
+        totalRays: 1,
+        chargeRatio: 0,
         chargeProgress: 0,
       }));
       this.gate = { ...bp.gate, open: false, openProgress: 0 };
       this.ripples = [];
       this.floatingLabels = [];
-      this.toastMessage = `${bp.name}: Align mirrors & switches to power all seals`;
-      this.toastTimer = 3.2;
+      this.toastMessage = `${bp.name}: Align mirrors & parabolic dishes to power all seals`;
+      this.toastTimer = 3.4;
 
       this.recomputeBeams(true);
       return { ...bp.spawn };
@@ -884,7 +953,7 @@
       return solids;
     }
 
-    resolvePlayerCollisions(player) {
+    resolvePlayerCollisions(player, skipParabolicId = null) {
       const pad = CONFIG.WARD_PADDING + player.radius;
       player.x = Math.max(pad, Math.min(CONFIG.LOGICAL_WIDTH - pad, player.x));
       player.y = Math.max(pad, Math.min(CONFIG.LOGICAL_HEIGHT - pad, player.y));
@@ -897,6 +966,79 @@
       for (let i = 0; i < this.furnaces.length; i += 1) {
         this.pushCircleOutOfCircle(player, this.furnaces[i]);
       }
+
+      for (let i = 0; i < this.parabolics.length; i += 1) {
+        const p = this.parabolics[i];
+        if (p.id === skipParabolicId) continue;
+        this.pushCircleOutOfCircle(player, p);
+      }
+    }
+
+    moveParabolic(parabola, targetX, targetY) {
+      const prevX = parabola.x;
+      const prevY = parabola.y;
+
+      let nx = targetX;
+      let ny = targetY;
+
+      // Constrain to rail segment if rail-mounted
+      if (parabola.rail) {
+        const { x1, y1, x2, y2 } = parabola.rail;
+        const rdx = x2 - x1;
+        const rdy = y2 - y1;
+        const lenSq = rdx * rdx + rdy * rdy;
+        if (lenSq > 0.0001) {
+          const t = Math.max(0, Math.min(1, ((nx - x1) * rdx + (ny - y1) * rdy) / lenSq));
+          nx = x1 + t * rdx;
+          ny = y1 + t * rdy;
+        }
+      }
+
+      parabola.x = nx;
+      parabola.y = ny;
+
+      // Accurate physical collision against hall bounds, walls, shutters, furnaces, mirrors & dishes
+      const pad = CONFIG.WARD_PADDING + parabola.radius;
+      parabola.x = Math.max(pad, Math.min(CONFIG.LOGICAL_WIDTH - pad, parabola.x));
+      parabola.y = Math.max(pad, Math.min(CONFIG.LOGICAL_HEIGHT - pad, parabola.y));
+
+      const solids = this.getSolidColliders();
+      for (let i = 0; i < solids.length; i += 1) {
+        this.pushCircleOutOfRect(parabola, solids[i]);
+      }
+
+      for (let i = 0; i < this.furnaces.length; i += 1) {
+        this.pushCircleOutOfCircle(parabola, this.furnaces[i]);
+      }
+
+      for (let i = 0; i < this.mirrors.length; i += 1) {
+        this.pushCircleOutOfCircle(parabola, this.mirrors[i]);
+      }
+
+      for (let i = 0; i < this.parabolics.length; i += 1) {
+        const other = this.parabolics[i];
+        if (other.id === parabola.id) continue;
+        this.pushCircleOutOfCircle(parabola, other);
+      }
+
+      // Re-clamp onto rail after obstacle resolution so track dishes never leave rails
+      if (parabola.rail) {
+        const { x1, y1, x2, y2 } = parabola.rail;
+        const rdx = x2 - x1;
+        const rdy = y2 - y1;
+        const lenSq = rdx * rdx + rdy * rdy;
+        if (lenSq > 0.0001) {
+          const t = Math.max(0, Math.min(1, ((parabola.x - x1) * rdx + (parabola.y - y1) * rdy) / lenSq));
+          parabola.x = x1 + t * rdx;
+          parabola.y = y1 + t * rdy;
+        }
+      }
+
+      if (Math.hypot(parabola.x - prevX, parabola.y - prevY) > 0.15) {
+        this.recomputeBeams();
+        return true;
+      }
+      return false;
     }
 
     pushCircleOutOfRect(circle, rect) {
@@ -943,14 +1085,21 @@
         this.toastTimer = Math.max(0, this.toastTimer - dt);
       }
 
-      // Smoothly animate mirror panels toward their target angle
+      // Smoothly animate flat mirror panels
       for (let i = 0; i < this.mirrors.length; i += 1) {
         const m = this.mirrors[i];
         const target = (m.visualSteps * Math.PI) / 4;
         m.displayAngle += (target - m.displayAngle) * Math.min(1, dt * 18);
       }
 
-      // Smoothly animate blast shutters sliding open/closed
+      // Smoothly animate parabolic reflectors
+      for (let i = 0; i < this.parabolics.length; i += 1) {
+        const p = this.parabolics[i];
+        const target = (p.visualSteps * Math.PI) / 8;
+        p.displayAngle += (target - p.displayAngle) * Math.min(1, dt * 18);
+      }
+
+      // Smoothly animate blast shutters
       for (let i = 0; i < this.shutters.length; i += 1) {
         const s = this.shutters[i];
         const target = s.open ? 1 : 0;
@@ -978,13 +1127,12 @@
       // Smoothly animate receptor crystal charge & ward gate iris
       for (let i = 0; i < this.receptors.length; i += 1) {
         const r = this.receptors[i];
-        const target = r.powered ? 1 : 0;
+        const target = r.powered ? 1 : r.chargeRatio * 0.5;
         r.chargeProgress += (target - r.chargeProgress) * Math.min(1, dt * 9);
       }
       const gateTarget = this.gate.open ? 1 : 0;
       this.gate.openProgress += (gateTarget - this.gate.openProgress) * Math.min(1, dt * 6);
 
-      // Update ripple rings
       for (let i = this.ripples.length - 1; i >= 0; i -= 1) {
         const rp = this.ripples[i];
         rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 10);
@@ -994,7 +1142,6 @@
         }
       }
 
-      // Update floating feedback labels
       for (let i = this.floatingLabels.length - 1; i >= 0; i -= 1) {
         const lbl = this.floatingLabels[i];
         lbl.life += dt;
@@ -1019,6 +1166,20 @@
       return best;
     }
 
+    findNearestParabolic(x, y, maxRadius) {
+      let best = null;
+      let bestDist = maxRadius;
+      for (let i = 0; i < this.parabolics.length; i += 1) {
+        const p = this.parabolics[i];
+        const d = Math.hypot(x - p.x, y - p.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = p;
+        }
+      }
+      return best;
+    }
+
     findNearestValve(x, y, maxRadius) {
       let best = null;
       let bestDist = maxRadius;
@@ -1034,19 +1195,22 @@
     }
 
     findNearestInteractable(x, y, maxRadius) {
+      const candidates = [];
       const m = this.findNearestMirror(x, y, maxRadius);
+      if (m) candidates.push({ kind: 'mirror', item: m, dist: Math.hypot(x - m.x, y - m.y) });
+      const p = this.findNearestParabolic(x, y, maxRadius);
+      if (p) candidates.push({ kind: 'parabolic', item: p, dist: Math.hypot(x - p.x, y - p.y) });
       const v = this.findNearestValve(x, y, maxRadius);
-      if (m && v) {
-        const dm = Math.hypot(x - m.x, y - m.y);
-        const dv = Math.hypot(x - v.x, y - v.y);
-        return dm <= dv ? { kind: 'mirror', item: m } : { kind: 'valve', item: v };
-      }
-      if (m) return { kind: 'mirror', item: m };
-      if (v) return { kind: 'valve', item: v };
-      return null;
+      if (v) candidates.push({ kind: 'valve', item: v, dist: Math.hypot(x - v.x, y - v.y) });
+
+      candidates.sort((a, b) => a.dist - b.dist);
+      return candidates.length > 0 ? candidates[0] : null;
     }
 
     detectHover(mx, my) {
+      const parabolic = this.findNearestParabolic(mx, my, 32);
+      if (parabolic) return { kind: 'parabolic', item: parabolic };
+
       const mirror = this.findNearestMirror(mx, my, 28);
       if (mirror) return { kind: 'mirror', item: mirror };
 
@@ -1090,6 +1254,11 @@
         return true;
       }
 
+      if (target.kind === 'parabolic') {
+        this.rotateParabolic(target.item, direction);
+        return true;
+      }
+
       if (target.kind === 'valve') {
         this.toggleValve(target.item);
         return true;
@@ -1106,6 +1275,22 @@
       this.audio.playMirrorTurn(mirror.angleIndex, step);
       this.addRipple(mirror.x, mirror.y, 44, '#7be3ff');
       this.addFloatingLabel(mirror.x, mirror.y - 16, step > 0 ? '+45°' : '-45°', '#7be3ff');
+      this.recomputeBeams();
+    }
+
+    rotateParabolic(parabola, direction = 1) {
+      const step = direction >= 0 ? 1 : -1;
+      parabola.visualSteps += step;
+      parabola.angleIndex = ((parabola.visualSteps % 16) + 16) % 16;
+
+      this.audio.playMirrorTurn(parabola.angleIndex % 4, step);
+      this.addRipple(parabola.x, parabola.y, 50, '#ffd166');
+      this.addFloatingLabel(
+        parabola.x,
+        parabola.y - 18,
+        step > 0 ? '+22.5°' : '-22.5°',
+        '#ffd166'
+      );
       this.recomputeBeams();
     }
 
@@ -1138,20 +1323,46 @@
       const prevPowered = new Set(this.receptors.filter((r) => r.powered).map((r) => r.id));
       for (let i = 0; i < this.receptors.length; i += 1) {
         this.receptors[i].powered = false;
+        this.receptors[i].hitCount = 0;
+        this.receptors[i].totalRays = 1;
+        this.receptors[i].chargeRatio = 0;
+      }
+
+      for (let i = 0; i < this.parabolics.length; i += 1) {
+        this.parabolics[i].litBySunlight = false;
       }
 
       this.beams = [];
+      this.focalHits = [];
       const solids = this.getSolidColliders();
 
       for (let i = 0; i < this.furnaces.length; i += 1) {
         const furnace = this.furnaces[i];
-        const segments = this.traceBeam(furnace, solids);
-        this.beams.push({ type: furnace.type, segments });
+        const offsets = furnace.type === 'solar' ? CONFIG.SUNLIGHT_OFFSETS : [0];
+        const perpX = -furnace.dirY;
+        const perpY = furnace.dirX;
+
+        for (let r = 0; r < offsets.length; r += 1) {
+          const off = offsets[r];
+          const ox = furnace.x + furnace.dirX * (furnace.radius + 2) + perpX * off;
+          const oy = furnace.y + furnace.dirY * (furnace.radius + 2) + perpY * off;
+          const segments = this.traceRay(ox, oy, furnace.dirX, furnace.dirY, furnace.type, solids);
+          this.beams.push({
+            type: furnace.type,
+            isSubRay: offsets.length > 1 && off !== 0,
+            segments,
+          });
+        }
       }
 
       let newlyLit = 0;
       for (let i = 0; i < this.receptors.length; i += 1) {
         const r = this.receptors[i];
+        const required = r.type === 'solar' ? 2 : 1;
+        r.totalRays = r.type === 'solar' ? CONFIG.SUNLIGHT_OFFSETS.length : 1;
+        r.chargeRatio = Math.min(1, r.hitCount / required);
+        r.powered = r.hitCount >= required;
+
         if (r.powered && !prevPowered.has(r.id)) {
           newlyLit += 1;
           if (!silent) {
@@ -1176,18 +1387,19 @@
       }
     }
 
-    traceBeam(furnace, solids) {
+    traceRay(startX, startY, startDirX, startDirY, beamType, solids) {
       const segments = [];
-      let originX = furnace.x + furnace.dirX * (furnace.radius + 2);
-      let originY = furnace.y + furnace.dirY * (furnace.radius + 2);
-      let dirX = furnace.dirX;
-      let dirY = furnace.dirY;
-      let lastMirrorId = null;
+      let originX = startX;
+      let originY = startY;
+      let dirX = startDirX;
+      let dirY = startDirY;
+      let lastReflectorId = null;
 
       for (let bounce = 0; bounce < CONFIG.MAX_BEAM_BOUNCES; bounce += 1) {
         let closestT = Infinity;
         let hitKind = 'bounds';
         let hitObj = null;
+        let hitMeta = null;
 
         const boundT = this.intersectRayBounds(originX, originY, dirX, dirY);
         if (boundT < closestT) {
@@ -1216,8 +1428,8 @@
 
         for (let i = 0; i < this.mirrors.length; i += 1) {
           const m = this.mirrors[i];
-          if (m.id === lastMirrorId) continue;
-          const t = this.intersectRayCircle(originX, originY, dirX, dirY, m.x, m.y, 13);
+          if (m.id === lastReflectorId) continue;
+          const t = this.intersectRayCircle(originX, originY, dirX, dirY, m.x, m.y, 14);
           if (t !== null && t < closestT) {
             closestT = t;
             hitKind = 'mirror';
@@ -1225,48 +1437,161 @@
           }
         }
 
+        for (let i = 0; i < this.parabolics.length; i += 1) {
+          const p = this.parabolics[i];
+          if (p.id === lastReflectorId) continue;
+          const hit = this.intersectRayParabola(originX, originY, dirX, dirY, p);
+          if (hit && hit.t < closestT) {
+            closestT = hit.t;
+            hitKind = 'parabolic';
+            hitObj = p;
+            hitMeta = hit;
+          }
+        }
+
         if (!Number.isFinite(closestT)) break;
 
-        const endX = hitKind === 'mirror' ? hitObj.x : originX + dirX * closestT;
-        const endY = hitKind === 'mirror' ? hitObj.y : originY + dirY * closestT;
+        let endX = originX + dirX * closestT;
+        let endY = originY + dirY * closestT;
+        if (hitKind === 'mirror') {
+          endX = hitObj.x;
+          endY = hitObj.y;
+        }
+
         segments.push({ x1: originX, y1: originY, x2: endX, y2: endY, hitKind });
 
         if (hitKind === 'receptor') {
-          if (hitObj.type === furnace.type || hitObj.type === 'any') {
-            hitObj.powered = true;
+          if (hitObj.type === beamType || hitObj.type === 'any') {
+            hitObj.hitCount += 1;
           }
           break;
         }
 
-        if (hitKind !== 'mirror') {
-          break;
+        if (hitKind === 'mirror') {
+          const phi = (hitObj.angleIndex * Math.PI) / 4;
+          let nx = -Math.sin(phi);
+          let ny = Math.cos(phi);
+          let dot = dirX * nx + dirY * ny;
+          if (dot > 0) {
+            nx = -nx;
+            ny = -ny;
+            dot = -dot;
+          }
+          if (Math.abs(dot) < 0.2) break;
+
+          const rx = dirX - 2 * dot * nx;
+          const ry = dirY - 2 * dot * ny;
+          const len = Math.hypot(rx, ry) || 1;
+          dirX = rx / len;
+          dirY = ry / len;
+          originX = hitObj.x;
+          originY = hitObj.y;
+          lastReflectorId = hitObj.id;
+          continue;
         }
 
-        const phi = (hitObj.angleIndex * Math.PI) / 4;
-        let nx = -Math.sin(phi);
-        let ny = Math.cos(phi);
-        let dot = dirX * nx + dirY * ny;
-        if (dot > 0) {
-          nx = -nx;
-          ny = -ny;
-          dot = -dot;
+        if (hitKind === 'parabolic' && hitMeta) {
+          // Ray struck convex brass backing: block cleanly
+          if (!hitMeta.frontFace) {
+            break;
+          }
+
+          hitObj.litBySunlight = true;
+          const dot = dirX * hitMeta.nx + dirY * hitMeta.ny;
+          const rx = dirX - 2 * dot * hitMeta.nx;
+          const ry = dirY - 2 * dot * hitMeta.ny;
+          const len = Math.hypot(rx, ry) || 1;
+          dirX = rx / len;
+          dirY = ry / len;
+          originX = endX;
+          originY = endY;
+          lastReflectorId = hitObj.id;
+
+          // Record focal point marker when dish receives sunlight
+          const axisAngle = (hitObj.angleIndex * Math.PI) / 8;
+          const depth = (hitObj.aperture * hitObj.aperture) / (4 * hitObj.focalLength);
+          const vx = hitObj.x - Math.cos(axisAngle) * (depth * 0.5);
+          const vy = hitObj.y - Math.sin(axisAngle) * (depth * 0.5);
+          this.focalHits.push({
+            x: vx + Math.cos(axisAngle) * hitObj.focalLength,
+            y: vy + Math.sin(axisAngle) * hitObj.focalLength,
+            type: beamType,
+          });
+          continue;
         }
 
-        if (Math.abs(dot) < 0.2) {
-          break;
-        }
-
-        const rx = dirX - 2 * dot * nx;
-        const ry = dirY - 2 * dot * ny;
-        const len = Math.hypot(rx, ry) || 1;
-        dirX = rx / len;
-        dirY = ry / len;
-        originX = hitObj.x;
-        originY = hitObj.y;
-        lastMirrorId = hitObj.id;
+        break;
       }
 
       return segments;
+    }
+
+    /**
+     * Exact analytic intersection between a 2D ray and a finite parabolic reflector
+     * u = v^2 / (4f), |v| <= aperture, returning hit distance t, world normal, and face flag.
+     */
+    intersectRayParabola(ox, oy, dx, dy, parabola) {
+      const f = parabola.focalLength;
+      const aperture = parabola.aperture;
+      const angle = (parabola.angleIndex * Math.PI) / 8;
+      const ax = Math.cos(angle);
+      const ay = Math.sin(angle);
+      const tx = -ay;
+      const ty = ax;
+
+      // Center the parabolic arc symmetrically over the carriage
+      const depth = (aperture * aperture) / (4 * f);
+      const vx = parabola.x - ax * (depth * 0.5);
+      const vy = parabola.y - ay * (depth * 0.5);
+
+      const relX = ox - vx;
+      const relY = oy - vy;
+      const ou = relX * ax + relY * ay;
+      const ov = relX * tx + relY * ty;
+      const du = dx * ax + dy * ay;
+      const dv = dx * tx + dy * ty;
+
+      const a = dv * dv;
+      const b = 2 * ov * dv - 4 * f * du;
+      const c = ov * ov - 4 * f * ou;
+
+      const roots = [];
+      if (Math.abs(a) < 1e-8) {
+        if (Math.abs(b) > 1e-8) {
+          roots.push(-c / b);
+        }
+      } else {
+        const disc = b * b - 4 * a * c;
+        if (disc >= 0) {
+          const sqrtDisc = Math.sqrt(disc);
+          roots.push((-b - sqrtDisc) / (2 * a));
+          roots.push((-b + sqrtDisc) / (2 * a));
+        }
+      }
+
+      roots.sort((r1, r2) => r1 - r2);
+      for (let i = 0; i < roots.length; i += 1) {
+        const t = roots[i];
+        if (t <= 2) continue;
+
+        const vHit = ov + t * dv;
+        if (Math.abs(vHit) > aperture) continue;
+
+        // Exact parabola surface normal pointing into concave focal interior
+        const nu = 2 * f;
+        const nv = -vHit;
+        const nLen = Math.hypot(nu, nv) || 1;
+        const lnu = nu / nLen;
+        const lnv = nv / nLen;
+
+        const nx = lnu * ax + lnv * tx;
+        const ny = lnu * ay + lnv * ty;
+        const frontFace = dx * nx + dy * ny < 0;
+
+        return { t, nx, ny, frontFace };
+      }
+
+      return null;
     }
 
     intersectRayBounds(ox, oy, dx, dy) {
@@ -1327,22 +1652,25 @@
       return { powered, total: this.receptors.length };
     }
 
-    render(ctx, time, player, hoverTarget, moveTarget) {
+    render(ctx, time, player, hoverTarget, moveTarget, grabbedParabolic) {
       this.renderHallFloor(ctx);
       this.renderPlatforms(ctx);
+      this.renderParabolicRails(ctx);
       this.renderConduitLinks(ctx, time);
       this.renderValves(ctx, time, hoverTarget);
       this.renderGate(ctx, time, hoverTarget);
       this.renderWalls(ctx);
       this.renderShutters(ctx, time);
       this.renderBeams(ctx, time);
+      this.renderFocalFlares(ctx, time);
       this.renderFurnaces(ctx, time);
       this.renderMirrors(ctx, time, player, hoverTarget);
+      this.renderParabolics(ctx, time, player, hoverTarget, grabbedParabolic);
       this.renderReceptors(ctx, time);
       this.renderMoveTarget(ctx, time, moveTarget);
       this.renderEffects(ctx);
       this.renderHoverFeedback(ctx, time, player, hoverTarget);
-      this.renderInteractionPrompt(ctx, player, hoverTarget);
+      this.renderInteractionPrompt(ctx, player, hoverTarget, grabbedParabolic);
       this.renderToast(ctx);
     }
 
@@ -1416,6 +1744,43 @@
       ctx.restore();
     }
 
+    renderParabolicRails(ctx) {
+      ctx.save();
+      for (let i = 0; i < this.parabolics.length; i += 1) {
+        const p = this.parabolics[i];
+        if (!p.rail) continue;
+        const { x1, y1, x2, y2 } = p.rail;
+
+        // Twin steel rail tracks with brass cross-ties
+        ctx.strokeStyle = 'rgba(212, 150, 58, 0.35)';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#141118';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // End bumper stops
+        [
+          [x1, y1],
+          [x2, y2],
+        ].forEach(([bx, by]) => {
+          ctx.fillStyle = '#d4963a';
+          ctx.beginPath();
+          ctx.arc(bx, by, 5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+      ctx.restore();
+    }
+
     renderConduitLinks(ctx, time) {
       ctx.save();
       for (let i = 0; i < this.valves.length; i += 1) {
@@ -1477,7 +1842,6 @@
         const s = this.shutters[i];
         const openFrac = s.slideProgress;
 
-        // Open doorway track frame
         ctx.strokeStyle = openFrac > 0.5 ? 'rgba(94, 234, 212, 0.42)' : 'rgba(255, 65, 75, 0.5)';
         ctx.setLineDash([4, 4]);
         ctx.strokeRect(s.x, s.y, s.w, s.h);
@@ -1485,7 +1849,6 @@
 
         if (openFrac >= 0.98) continue;
 
-        // Sliding armored leaf splits/retracts toward top and bottom
         const leafH = (s.h / 2) * (1 - openFrac);
         const pulse = 0.75 + Math.sin(time * 5) * 0.2;
 
@@ -1593,12 +1956,13 @@
         const beam = this.beams[i];
         const pal = BEAM_COLORS[beam.type] || BEAM_COLORS.solar;
         const flicker = 0.85 + Math.sin(time * 18 + i) * 0.15;
+        const widthScale = beam.isSubRay ? 0.65 : 1;
 
         for (let s = 0; s < beam.segments.length; s += 1) {
           const seg = beam.segments[s];
 
           ctx.strokeStyle = pal.outer;
-          ctx.lineWidth = 13 * flicker;
+          ctx.lineWidth = 10 * flicker * widthScale;
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(seg.x1, seg.y1);
@@ -1606,14 +1970,14 @@
           ctx.stroke();
 
           ctx.strokeStyle = pal.mid;
-          ctx.lineWidth = 5;
+          ctx.lineWidth = 4 * widthScale;
           ctx.beginPath();
           ctx.moveTo(seg.x1, seg.y1);
           ctx.lineTo(seg.x2, seg.y2);
           ctx.stroke();
 
           ctx.strokeStyle = pal.core;
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 1.8 * widthScale;
           ctx.beginPath();
           ctx.moveTo(seg.x1, seg.y1);
           ctx.lineTo(seg.x2, seg.y2);
@@ -1621,11 +1985,34 @@
 
           ctx.fillStyle = pal.spark;
           ctx.beginPath();
-          ctx.arc(seg.x2, seg.y2, 5.5 * flicker, 0, Math.PI * 2);
+          ctx.arc(seg.x2, seg.y2, 4.5 * flicker * widthScale, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
+      ctx.restore();
+    }
+
+    renderFocalFlares(ctx, time) {
+      if (this.focalHits.length === 0) return;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < this.focalHits.length; i += 1) {
+        const fh = this.focalHits[i];
+        const pal = BEAM_COLORS[fh.type] || BEAM_COLORS.solar;
+        const pulse = 1 + Math.sin(time * 10 + i) * 0.18;
+
+        ctx.fillStyle = pal.outer;
+        ctx.beginPath();
+        ctx.arc(fh.x, fh.y, 11 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = pal.core;
+        ctx.beginPath();
+        ctx.arc(fh.x, fh.y, 3.2 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -1655,7 +2042,6 @@
           ctx.stroke();
         }
 
-        // Smoothly animated reflective mirror blade
         const len = 14;
         const dx = Math.cos(phi) * len;
         const dy = Math.sin(phi) * len;
@@ -1674,6 +2060,116 @@
         ctx.moveTo(m.x - dx, m.y - dy);
         ctx.lineTo(m.x + dx, m.y + dy);
         ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    renderParabolics(ctx, time, player, hoverTarget, grabbedParabolic) {
+      const nearest = this.findNearestParabolic(player.x, player.y, CONFIG.INTERACT_RADIUS);
+
+      ctx.save();
+      for (let i = 0; i < this.parabolics.length; i += 1) {
+        const p = this.parabolics[i];
+        const isHovered = hoverTarget && hoverTarget.kind === 'parabolic' && hoverTarget.item.id === p.id;
+        const isGrabbed = grabbedParabolic && grabbedParabolic.id === p.id;
+        const isHighlighted = (nearest && nearest.id === p.id) || isGrabbed;
+
+        const angle = p.displayAngle;
+        const f = p.focalLength;
+        const aperture = p.aperture;
+        const depth = (aperture * aperture) / (4 * f);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(angle);
+
+        // Wheeled brass carriage base
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius - 2, 0, Math.PI * 2);
+        ctx.fillStyle = isGrabbed ? 'rgba(56, 40, 22, 0.95)' : 'rgba(24, 18, 22, 0.92)';
+        ctx.fill();
+        ctx.lineWidth = isGrabbed || isHovered ? 2.5 : 1.6;
+        ctx.strokeStyle = isGrabbed
+          ? '#ffd166'
+          : isHovered
+            ? '#ffffff'
+            : isHighlighted
+              ? '#7be3ff'
+              : 'rgba(212, 150, 58, 0.72)';
+        ctx.stroke();
+
+        // Corner carriage wheels
+        ctx.fillStyle = '#c88b36';
+        [
+          [-10, -p.radius + 2],
+          [10, -p.radius + 2],
+          [-10, p.radius - 2],
+          [10, p.radius - 2],
+        ].forEach(([wx, wy]) => {
+          ctx.fillRect(wx - 4, wy - 2, 8, 4);
+        });
+
+        // Subtle focal axis & focal point guide when hovered, grabbed, or nearby
+        if (isHovered || isGrabbed || isHighlighted) {
+          ctx.strokeStyle = 'rgba(255, 209, 102, 0.34)';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(-depth * 0.5, 0);
+          ctx.lineTo(f * 0.55, 0);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Aim direction chevron
+          ctx.fillStyle = '#ffd166';
+          ctx.beginPath();
+          ctx.moveTo(f * 0.55 + 6, 0);
+          ctx.lineTo(f * 0.55 - 2, -4);
+          ctx.lineTo(f * 0.55 - 2, 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Exact parabolic curve sampled in local coordinates around carriage center
+        const steps = 16;
+        const drawParabolaPath = (uOffset) => {
+          ctx.beginPath();
+          for (let s = 0; s <= steps; s += 1) {
+            const v = -aperture + (2 * aperture * s) / steps;
+            const u = (v * v) / (4 * f) - depth * 0.5 + uOffset;
+            if (s === 0) ctx.moveTo(u, v);
+            else ctx.lineTo(u, v);
+          }
+        };
+
+        // Heavy brass backing shell
+        ctx.lineCap = 'round';
+        drawParabolaPath(-4);
+        ctx.strokeStyle = '#9c6222';
+        ctx.lineWidth = 8;
+        ctx.stroke();
+
+        // Gold parabolic frame
+        drawParabolaPath(0);
+        ctx.strokeStyle = p.litBySunlight ? '#ffe08a' : '#d4963a';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        // Specular reflective inner dish lining
+        drawParabolaPath(1.2);
+        ctx.strokeStyle = p.litBySunlight ? '#ffffff' : '#bceeff';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+
+        ctx.restore();
+
+        if (isGrabbed) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius + 7 + Math.sin(time * 8) * 2, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255, 209, 102, 0.72)';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -1697,7 +2193,7 @@
         ctx.save();
         ctx.translate(r.x, r.y);
         ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = r.powered ? pal.core : '#16121b';
+        ctx.fillStyle = r.powered ? pal.core : r.chargeRatio > 0 ? pal.mid : '#16121b';
         ctx.strokeStyle = r.powered ? pal.mid : 'rgba(255, 255, 255, 0.35)';
         ctx.lineWidth = 2.5;
         const s = r.radius * 1.15;
@@ -1705,10 +2201,15 @@
         ctx.strokeRect(-s / 2, -s / 2, s, s);
         ctx.restore();
 
-        ctx.fillStyle = r.powered ? '#5eead4' : 'rgba(255, 230, 190, 0.7)';
+        const statusText = r.powered
+          ? 'SEALED'
+          : r.type === 'solar' && r.hitCount > 0
+            ? `${r.hitCount}/2 RAYS`
+            : pal.label;
+        ctx.fillStyle = r.powered ? '#5eead4' : 'rgba(255, 230, 190, 0.72)';
         ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(r.powered ? 'SEALED' : pal.label, r.x, r.y + r.radius + 14);
+        ctx.fillText(statusText, r.x, r.y + r.radius + 14);
       }
       ctx.restore();
     }
@@ -1798,7 +2299,11 @@
       let cy = item.y;
       let label = '';
 
-      if (kind === 'mirror') {
+      if (kind === 'parabolic') {
+        const deg = (item.angleIndex * 22.5).toFixed(1).replace(/\.0$/, '');
+        const mode = item.rail ? 'Rail Dish' : 'Mobile Dish';
+        label = `${mode} (${deg}°) • Drag to move • Click/Scroll or [E]/[Q] to aim`;
+      } else if (kind === 'mirror') {
         const dist = Math.hypot(player.x - item.x, player.y - item.y);
         const deg = item.angleIndex * 45;
         label =
@@ -1817,7 +2322,9 @@
         label = item.open ? 'Blast Shutter • Open' : 'Blast Shutter • Controlled by Switch';
       } else if (kind === 'receptor') {
         const pal = BEAM_COLORS[item.type] || BEAM_COLORS.solar;
-        label = item.powered ? `${pal.label} Seal • Charged` : `${pal.label} Seal • Needs ${pal.label} Beam`;
+        label = item.powered
+          ? `${pal.label} Receiver • Charged`
+          : `${pal.label} Receiver • Needs focused ${pal.label} rays`;
       } else if (kind === 'gate') {
         label = item.open ? 'Ward Gate • Step inside to clear' : 'Ward Gate • Power all seals first';
       } else if (kind === 'furnace') {
@@ -1828,13 +2335,12 @@
       if (!label) return;
 
       ctx.save();
-      // Dashed interaction radius ring when hovering a mirror or valve
-      if (kind === 'mirror' || kind === 'valve') {
-        ctx.strokeStyle = 'rgba(123, 227, 255, 0.25)';
+      if (kind === 'mirror' || kind === 'valve' || kind === 'parabolic') {
+        ctx.strokeStyle = kind === 'parabolic' ? 'rgba(255, 209, 102, 0.36)' : 'rgba(123, 227, 255, 0.25)';
         ctx.lineWidth = 1.2;
         ctx.setLineDash([5, 5]);
         ctx.beginPath();
-        ctx.arc(cx, cy, 28 + Math.sin(time * 5) * 1.5, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 30 + Math.sin(time * 5) * 1.5, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
       }
@@ -1844,9 +2350,9 @@
       const boxW = tw + 18;
       const boxH = 22;
       const bx = Math.max(18, Math.min(CONFIG.LOGICAL_WIDTH - boxW - 18, cx - boxW / 2));
-      const by = cy - 48 < 22 ? cy + 30 : cy - 48;
+      const by = cy - 52 < 22 ? cy + 34 : cy - 52;
 
-      ctx.fillStyle = 'rgba(9, 10, 16, 0.9)';
+      ctx.fillStyle = 'rgba(9, 10, 16, 0.92)';
       ctx.fillRect(bx, by, boxW, boxH);
       ctx.strokeStyle = 'rgba(255, 209, 102, 0.72)';
       ctx.lineWidth = 1;
@@ -1858,7 +2364,8 @@
       ctx.restore();
     }
 
-    renderInteractionPrompt(ctx, player, hoverTarget) {
+    renderInteractionPrompt(ctx, player, hoverTarget, grabbedParabolic) {
+      if (grabbedParabolic) return;
       const target = this.findNearestInteractable(player.x, player.y, CONFIG.INTERACT_RADIUS);
       if (!target) return;
       if (hoverTarget && hoverTarget.item && hoverTarget.item.id === target.item.id) {
@@ -1866,22 +2373,24 @@
       }
 
       const item = target.item;
-      const prompt = target.kind === 'mirror' ? '[E]/[Q] Rotate Mirror' : '[E] Toggle Switch';
+      let prompt = '[E] Toggle Switch';
+      if (target.kind === 'mirror') prompt = '[E]/[Q] Rotate Mirror';
+      else if (target.kind === 'parabolic') prompt = '[F]+Move Slide • [E]/[Q] Aim';
 
       ctx.save();
       ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       const boxW = ctx.measureText(prompt).width + 16;
       const boxH = 22;
       const bx = Math.max(20, Math.min(CONFIG.LOGICAL_WIDTH - boxW - 20, item.x - boxW / 2));
-      const by = item.y - 44 < 20 ? item.y + 28 : item.y - 44;
+      const by = item.y - 46 < 20 ? item.y + 30 : item.y - 46;
 
       ctx.fillStyle = 'rgba(10, 12, 18, 0.88)';
-      ctx.strokeStyle = '#7be3ff';
+      ctx.strokeStyle = target.kind === 'parabolic' ? '#ffd166' : '#7be3ff';
       ctx.lineWidth = 1;
       ctx.fillRect(bx, by, boxW, boxH);
       ctx.strokeRect(bx, by, boxW, boxH);
 
-      ctx.fillStyle = '#e6fbff';
+      ctx.fillStyle = '#fff3c4';
       ctx.textAlign = 'center';
       ctx.fillText(prompt, bx + boxW / 2, by + 15);
       ctx.restore();
@@ -1939,6 +2448,9 @@
       this.keys = new Set();
       this.mouse = { x: -100, y: -100, active: false, hovered: null };
       this.moveTarget = null;
+      this.dragState = null;
+      this.suppressNextClick = false;
+      this.grabbedParabolic = null;
       this.stallTimer = 0;
 
       this.dom = {};
@@ -1954,6 +2466,8 @@
       this.handleKeyUp = this.onKeyUp.bind(this);
       this.handleResize = this.configureCanvasResolution.bind(this);
       this.handleCanvasClick = this.onCanvasClick.bind(this);
+      this.handleCanvasMouseDown = this.onCanvasMouseDown.bind(this);
+      this.handleWindowMouseUp = this.onWindowMouseUp.bind(this);
       this.handleCanvasContextMenu = this.onCanvasContextMenu.bind(this);
       this.handleCanvasMouseMove = this.onCanvasMouseMove.bind(this);
       this.handleCanvasMouseLeave = this.onCanvasMouseLeave.bind(this);
@@ -2044,7 +2558,9 @@
       window.addEventListener('keydown', this.handleKeyDown);
       window.addEventListener('keyup', this.handleKeyUp);
       window.addEventListener('resize', this.handleResize);
+      window.addEventListener('mouseup', this.handleWindowMouseUp);
 
+      this.dom.canvas.addEventListener('mousedown', this.handleCanvasMouseDown);
       this.dom.canvas.addEventListener('click', this.handleCanvasClick);
       this.dom.canvas.addEventListener('contextmenu', this.handleCanvasContextMenu);
       this.dom.canvas.addEventListener('mousemove', this.handleCanvasMouseMove);
@@ -2218,6 +2734,9 @@
       }
       this.elapsedTime = 0;
       this.moveTarget = null;
+      this.dragState = null;
+      this.grabbedParabolic = null;
+      this.suppressNextClick = false;
       this.stallTimer = 0;
       this.player = this.createInitialPlayer();
       const spawn = this.environment.loadWard(this.ward);
@@ -2257,6 +2776,8 @@
 
     togglePause() {
       if (this.state === GameState.RUNNING) {
+        this.dragState = null;
+        this.grabbedParabolic = null;
         this.setState(GameState.PAUSED);
       } else if (this.state === GameState.PAUSED) {
         this.setState(GameState.RUNNING);
@@ -2339,6 +2860,39 @@
       };
     }
 
+    onCanvasMouseDown(event) {
+      if (this.state !== GameState.RUNNING || event.button !== 0) return;
+      const pt = this.getCanvasLogicalCoords(event.clientX, event.clientY);
+      if (!pt) return;
+
+      const hover = this.environment.detectHover(pt.x, pt.y);
+      if (hover && hover.kind === 'parabolic') {
+        this.moveTarget = null;
+        this.dragState = {
+          item: hover.item,
+          startX: pt.x,
+          startY: pt.y,
+          offsetX: hover.item.x - pt.x,
+          offsetY: hover.item.y - pt.y,
+          moved: false,
+        };
+        this.dom.canvas.style.cursor = 'grabbing';
+      }
+    }
+
+    onWindowMouseUp(event) {
+      if (!this.dragState || event.button !== 0) return;
+      const { item, moved } = this.dragState;
+      this.dragState = null;
+      this.suppressNextClick = true;
+      this.dom.canvas.style.cursor = 'pointer';
+
+      if (!moved) {
+        this.environment.rotateParabolic(item, event.shiftKey ? -1 : 1);
+        this.syncHud();
+      }
+    }
+
     onCanvasMouseMove(event) {
       const pt = this.getCanvasLogicalCoords(event.clientX, event.clientY);
       if (!pt) return;
@@ -2346,41 +2900,68 @@
       this.mouse.y = pt.y;
       this.mouse.active = true;
 
-      if (this.state === GameState.RUNNING) {
-        this.mouse.hovered = this.environment.detectHover(pt.x, pt.y);
-        const isInteractive =
-          this.mouse.hovered &&
-          (this.mouse.hovered.kind === 'mirror' ||
-            this.mouse.hovered.kind === 'valve' ||
-            (this.mouse.hovered.kind === 'gate' && this.mouse.hovered.item.open));
-        this.dom.canvas.style.cursor = isInteractive ? 'pointer' : 'crosshair';
+      if (this.state !== GameState.RUNNING) return;
+
+      if (this.dragState) {
+        if (Math.hypot(pt.x - this.dragState.startX, pt.y - this.dragState.startY) > 5) {
+          this.dragState.moved = true;
+        }
+        if (this.dragState.moved) {
+          const movedDish = this.environment.moveParabolic(
+            this.dragState.item,
+            pt.x + this.dragState.offsetX,
+            pt.y + this.dragState.offsetY
+          );
+          if (movedDish) {
+            this.environment.pushCircleOutOfCircle(this.player, this.dragState.item);
+            this.syncHud();
+          }
+        }
+        this.dom.canvas.style.cursor = 'grabbing';
+        return;
       }
+
+      this.mouse.hovered = this.environment.detectHover(pt.x, pt.y);
+      const isInteractive =
+        this.mouse.hovered &&
+        (this.mouse.hovered.kind === 'mirror' ||
+          this.mouse.hovered.kind === 'parabolic' ||
+          this.mouse.hovered.kind === 'valve' ||
+          (this.mouse.hovered.kind === 'gate' && this.mouse.hovered.item.open));
+      this.dom.canvas.style.cursor = isInteractive ? 'pointer' : 'crosshair';
     }
 
     onCanvasMouseLeave() {
       this.mouse.active = false;
       this.mouse.hovered = null;
-      this.dom.canvas.style.cursor = 'crosshair';
+      if (!this.dragState) {
+        this.dom.canvas.style.cursor = 'crosshair';
+      }
     }
 
     onCanvasClick(event) {
+      if (this.suppressNextClick) {
+        this.suppressNextClick = false;
+        return;
+      }
       if (this.state !== GameState.RUNNING) return;
       const pt = this.getCanvasLogicalCoords(event.clientX, event.clientY);
       if (!pt) return;
 
       const hover = this.environment.detectHover(pt.x, pt.y);
 
-      if (hover && (hover.kind === 'mirror' || hover.kind === 'valve')) {
+      if (hover && (hover.kind === 'mirror' || hover.kind === 'valve' || hover.kind === 'parabolic')) {
         const dist = Math.hypot(this.player.x - hover.item.x, this.player.y - hover.item.y);
         if (dist <= CONFIG.CLICK_INTERACT_RADIUS) {
           if (hover.kind === 'mirror') {
             this.environment.rotateMirror(hover.item, event.shiftKey ? -1 : 1);
+          } else if (hover.kind === 'parabolic') {
+            this.environment.rotateParabolic(hover.item, event.shiftKey ? -1 : 1);
           } else {
             this.environment.toggleValve(hover.item);
           }
           this.syncHud();
         } else {
-          // Smoothly walk toward the clicked mechanism and activate on arrival
           this.moveTarget = {
             x: hover.item.x,
             y: hover.item.y,
@@ -2405,7 +2986,6 @@
         return;
       }
 
-      // Floor click-to-move waypoint
       this.moveTarget = { x: pt.x, y: pt.y, interact: null };
       this.stallTimer = 0;
       this.environment.addRipple(pt.x, pt.y, 26, '#ffd166');
@@ -2418,6 +2998,12 @@
       if (!pt) return;
 
       const hover = this.environment.detectHover(pt.x, pt.y);
+      if (hover && hover.kind === 'parabolic') {
+        this.environment.rotateParabolic(hover.item, -1);
+        this.syncHud();
+        return;
+      }
+
       if (hover && hover.kind === 'mirror') {
         const dist = Math.hypot(this.player.x - hover.item.x, this.player.y - hover.item.y);
         if (dist <= CONFIG.CLICK_INTERACT_RADIUS) {
@@ -2440,6 +3026,14 @@
       if (!pt) return;
 
       const hover = this.environment.detectHover(pt.x, pt.y);
+      if (hover && hover.kind === 'parabolic') {
+        event.preventDefault();
+        const dir = event.deltaY > 0 ? 1 : -1;
+        this.environment.rotateParabolic(hover.item, dir);
+        this.syncHud();
+        return;
+      }
+
       if (hover && hover.kind === 'mirror') {
         event.preventDefault();
         const dist = Math.hypot(this.player.x - hover.item.x, this.player.y - hover.item.y);
@@ -2506,6 +3100,19 @@
           }
           return;
         }
+
+        if ((code === 'KeyF' || code === 'ShiftLeft' || code === 'ShiftRight') && !event.repeat) {
+          const dish = this.environment.findNearestParabolic(
+            this.player.x,
+            this.player.y,
+            CONFIG.INTERACT_RADIUS
+          );
+          if (dish) {
+            this.grabbedParabolic = dish;
+            this.audio.playChime(360, 0.07, 0.04);
+            this.environment.addFloatingLabel(dish.x, dish.y - 18, 'GRABBED', '#ffd166');
+          }
+        }
       }
 
       if (code === 'Enter' && this.menuView === MenuView.HOME) {
@@ -2530,6 +3137,15 @@
 
     onKeyUp(event) {
       this.keys.delete(event.code);
+      if (
+        event.code === 'KeyF' ||
+        event.code === 'ShiftLeft' ||
+        event.code === 'ShiftRight'
+      ) {
+        if (!this.keys.has('KeyF') && !this.keys.has('ShiftLeft') && !this.keys.has('ShiftRight')) {
+          this.grabbedParabolic = null;
+        }
+      }
     }
 
     startLoop() {
@@ -2587,6 +3203,8 @@
           this.moveTarget = null;
           if (kind === 'mirror') {
             this.environment.rotateMirror(item, dir);
+          } else if (kind === 'parabolic') {
+            this.environment.rotateParabolic(item, dir);
           } else if (kind === 'valve') {
             this.environment.toggleValve(item);
           }
@@ -2605,10 +3223,11 @@
         moveY *= invSqrt2;
       }
 
-      // Smooth velocity acceleration & damping
+      const speedCap = this.grabbedParabolic ? this.player.speed * 0.72 : this.player.speed;
+
       if (moveX !== 0 || moveY !== 0) {
-        const targetVx = moveX * this.player.speed;
-        const targetVy = moveY * this.player.speed;
+        const targetVx = moveX * speedCap;
+        const targetVy = moveY * speedCap;
         const blend = Math.min(1, dt * (CONFIG.PLAYER_ACCEL / this.player.speed));
         this.player.vx += (targetVx - this.player.vx) * blend;
         this.player.vy += (targetVy - this.player.vy) * blend;
@@ -2628,9 +3247,28 @@
       this.player.x += this.player.vx * dt;
       this.player.y += this.player.vy * dt;
 
-      this.environment.resolvePlayerCollisions(this.player);
+      if (this.grabbedParabolic) {
+        const stepDx = this.player.x - prevX;
+        const stepDy = this.player.y - prevY;
+        if (Math.hypot(stepDx, stepDy) > 0.01) {
+          this.environment.moveParabolic(
+            this.grabbedParabolic,
+            this.grabbedParabolic.x + stepDx,
+            this.grabbedParabolic.y + stepDy
+          );
+        }
+        this.environment.resolvePlayerCollisions(this.player, this.grabbedParabolic.id);
+        const grabDist = Math.hypot(
+          this.player.x - this.grabbedParabolic.x,
+          this.player.y - this.grabbedParabolic.y
+        );
+        if (grabDist > CONFIG.INTERACT_RADIUS + 18) {
+          this.grabbedParabolic = null;
+        }
+      } else {
+        this.environment.resolvePlayerCollisions(this.player);
+      }
 
-      // Cancel mouse waypoint if blocked against a wall
       if (this.moveTarget) {
         const moved = Math.hypot(this.player.x - prevX, this.player.y - prevY);
         if (moved < 0.25) {
@@ -2644,7 +3282,7 @@
         }
       }
 
-      if (this.mouse.active) {
+      if (this.mouse.active && !this.dragState) {
         this.mouse.hovered = this.environment.detectHover(this.mouse.x, this.mouse.y);
       }
 
@@ -2674,7 +3312,8 @@
           this.menuTime,
           this.player,
           this.mouse.hovered,
-          this.moveTarget
+          this.moveTarget,
+          this.grabbedParabolic
         );
         this.renderPlayer(ctx);
       }
