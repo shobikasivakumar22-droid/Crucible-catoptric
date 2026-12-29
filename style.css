@@ -431,19 +431,44 @@ body {
 
 /* Compact HUD Buttons */
 .btn {
+  position: relative;
+  overflow: hidden;
   appearance: none;
-  border: 1px solid rgba(212, 150, 58, 0.42);
+  border: 1px solid rgba(212, 150, 58, 0.45);
   border-radius: var(--radius-md);
   padding: 0.4rem 0.85rem;
   font: inherit;
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+  transition:
+    background 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    box-shadow 0.22s ease,
+    color 0.2s ease,
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 22%, rgba(255, 244, 210, 0.26) 50%, transparent 78%);
+  transform: translateX(-130%);
+  transition: transform 0.5s ease;
+  pointer-events: none;
+}
+
+.btn:hover:not(:disabled)::after {
+  transform: translateX(130%);
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.97);
 }
 
 .btn:focus-visible {
@@ -457,14 +482,39 @@ body {
 }
 
 .btn-secondary {
-  background: linear-gradient(180deg, #2b2121 0%, #171217 100%);
+  background: linear-gradient(145deg, #332325 0%, #171219 65%, #121b28 100%);
   color: var(--ember-core);
-  box-shadow: inset 0 1px 0 rgba(255, 224, 170, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 224, 170, 0.2);
 }
 
 .btn-secondary:hover:not(:disabled) {
+  color: #ffffff;
   border-color: var(--gold-bright);
-  box-shadow: 0 0 14px rgba(255, 145, 56, 0.35), 0 0 18px rgba(56, 189, 248, 0.2);
+  box-shadow:
+    0 0 16px rgba(255, 145, 56, 0.48),
+    0 0 24px rgba(56, 189, 248, 0.28),
+    inset 0 0 12px rgba(255, 193, 94, 0.16);
+}
+
+#btn-pause:hover:not(:disabled) {
+  border-color: rgba(123, 227, 255, 0.88);
+  box-shadow:
+    0 0 16px rgba(56, 189, 248, 0.52),
+    0 0 24px rgba(255, 193, 94, 0.22);
+}
+
+#btn-restart-ward:hover:not(:disabled) {
+  border-color: rgba(255, 123, 28, 0.92);
+  box-shadow:
+    0 0 16px rgba(255, 107, 26, 0.55),
+    0 0 26px rgba(255, 53, 71, 0.3);
+}
+
+#btn-reset:hover:not(:disabled) {
+  border-color: rgba(255, 107, 118, 0.88);
+  box-shadow:
+    0 0 16px rgba(255, 53, 71, 0.48),
+    0 0 22px rgba(255, 184, 77, 0.24);
 }
 
 /* Single-screen responsive stage & brass bezel */
@@ -1187,13 +1237,18 @@ body {
   padding: 0.3rem 0.6rem;
   border-radius: 6px;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.seg-btn:hover:not(.is-active) {
+  color: #fff3c4;
+  background: rgba(255, 179, 71, 0.14);
 }
 
 .seg-btn.is-active {
-  background: linear-gradient(135deg, var(--gold-bright), var(--orange-glow));
+  background: linear-gradient(135deg, var(--gold-bright), var(--orange-glow), #ff4b3a);
   color: #160704;
-  box-shadow: 0 0 12px rgba(255, 123, 28, 0.52);
+  box-shadow: 0 0 14px rgba(255, 123, 28, 0.58);
 }
 
 .toggle-btn {
@@ -1209,7 +1264,13 @@ body {
   font-size: 0.73rem;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.2s ease, color 0.2s ease;
+  transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.14s ease;
+}
+
+.toggle-btn:hover {
+  border-color: rgba(255, 193, 94, 0.68);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.22);
+  transform: translateY(-1px);
 }
 
 .toggle-track {

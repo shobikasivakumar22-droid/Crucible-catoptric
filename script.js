@@ -1042,9 +1042,11 @@
       this.gate = { x: 820, y: 135, radius: 24, open: false, openProgress: 0 };
       this.beams = [];
       this.beamMotes = [];
+      this.sparkles = [];
       this.focalHits = [];
       this.ripples = [];
       this.floatingLabels = [];
+      this.wardTransition = 0;
       this.reducedMotion = false;
       this.toastMessage = '';
       this.toastTimer = 0;
@@ -1129,8 +1131,10 @@
       }));
       this.gate = { ...bp.gate, open: false, openProgress: 0 };
       this.beamMotes = [];
+      this.sparkles = [];
       this.ripples = [];
       this.floatingLabels = [];
+      this.wardTransition = 1;
       this.toastMessage = bp.tutorial
         ? 'Welcome to Ember Hearth • Follow the tutorial steps below'
         : `${bp.name}: Align mirrors & parabolic dishes to power all seals`;
@@ -1151,6 +1155,24 @@
 
     addFloatingLabel(x, y, text, color = '#fff3c4') {
       this.floatingLabels.push({ x, y: y - 10, text, color, life: 0, maxLife: 0.95 });
+    }
+
+    emitSparkle(x, y, color = '#ffd166', speed = 42, size = 3.2) {
+      const cap = this.reducedMotion ? 22 : 64;
+      if (this.sparkles.length >= cap) return;
+      const angle = Math.random() * Math.PI * 2;
+      const mag = (0.35 + Math.random() * 0.75) * speed;
+      this.sparkles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * mag,
+        vy: Math.sin(angle) * mag - 10,
+        size: size * (0.7 + Math.random() * 0.65),
+        color,
+        life: 0,
+        maxLife: 0.35 + Math.random() * 0.45,
+        spin: Math.random() * Math.PI,
+      });
     }
 
     getSolidColliders() {
@@ -1301,6 +1323,9 @@
     update(dt, player) {
       if (this.toastTimer > 0) {
         this.toastTimer = Math.max(0, this.toastTimer - dt);
+      }
+      if (this.wardTransition > 0) {
+        this.wardTransition = Math.max(0, this.wardTransition - dt * 1.9);
       }
 
       // Smoothly animate flat mirror panels
@@ -1454,7 +1479,67 @@
         }
       }
 
+      this.updateSparkles(dt);
       this.updateBeamMotes(dt);
+    }
+
+    updateSparkles(dt) {
+      const motionScale = this.reducedMotion ? 0.35 : 1;
+      for (let i = this.sparkles.length - 1; i >= 0; i -= 1) {
+        const sp = this.sparkles[i];
+        sp.life += dt * motionScale;
+        sp.x += sp.vx * dt * motionScale;
+        sp.y += sp.vy * dt * motionScale;
+        sp.vx *= 0.96;
+        sp.vy *= 0.96;
+        sp.spin += dt * 4.5 * motionScale;
+        if (sp.life >= sp.maxLife) {
+          this.sparkles.splice(i, 1);
+        }
+      }
+
+      // Ambient sparkles from reflections, furnaces, heating slag, and open receivers
+      const emitChance = this.reducedMotion ? 0.22 : 0.72;
+      if (Math.random() < emitChance) {
+        for (let i = 0; i < this.furnaces.length; i += 1) {
+          if (Math.random() < 0.35) {
+            const f = this.furnaces[i];
+            const pal = BEAM_COLORS[f.type] || BEAM_COLORS.solar;
+            this.emitSparkle(
+              f.x + (Math.random() - 0.5) * f.radius,
+              f.y + (Math.random() - 0.5) * f.radius,
+              pal.spark,
+              32,
+              2.8
+            );
+          }
+        }
+        for (let i = 0; i < this.slagCrusts.length; i += 1) {
+          const c = this.slagCrusts[i];
+          if (!c.melted && (c.beingHeated || c.activeSlag) && Math.random() < (c.beingHeated ? 0.7 : 0.25)) {
+            this.emitSparkle(
+              c.x + Math.random() * c.w,
+              c.y + Math.random() * c.h,
+              c.beingHeated ? '#fff3c4' : '#ff7b1c',
+              48,
+              c.beingHeated ? 3.5 : 2.4
+            );
+          }
+        }
+        for (let i = 0; i < this.receptors.length; i += 1) {
+          const r = this.receptors[i];
+          if (r.powered && Math.random() < 0.45) {
+            const pal = BEAM_COLORS[r.type] || BEAM_COLORS.solar;
+            this.emitSparkle(
+              r.x + (Math.random() - 0.5) * 26,
+              r.y + (Math.random() - 0.5) * 26,
+              '#5eead4',
+              36,
+              3.1
+            );
+          }
+        }
+      }
     }
 
     updateBeamMotes(dt) {
@@ -2175,6 +2260,7 @@
 
     render(ctx, time, player, hoverTarget, moveTarget, grabbedParabolic) {
       this.renderHallFloor(ctx);
+      this.renderMoltenMetals(ctx, time);
       this.renderCrucibleCoreBackdrop(ctx, time);
       this.renderPlatforms(ctx);
       this.renderParabolicRails(ctx);
@@ -2223,6 +2309,65 @@
       ctx.strokeStyle = 'rgba(212, 150, 58, 0.48)';
       ctx.lineWidth = 2.5;
       ctx.strokeRect(pad, pad, w, h);
+      ctx.restore();
+    }
+
+    renderMoltenMetals(ctx, time) {
+      const pad = CONFIG.WARD_PADDING;
+      const w = CONFIG.LOGICAL_WIDTH - pad * 2;
+      const h = CONFIG.LOGICAL_HEIGHT - pad * 2;
+      const t = this.reducedMotion ? time * 0.35 : time;
+      const shimmer = 0.72 + Math.sin(t * 2.4) * 0.22;
+
+      ctx.save();
+      // Glowing molten perimeter smelter channels inside foundry wall border
+      const riverGrad = ctx.createLinearGradient(pad, pad, pad + w, pad + h);
+      riverGrad.addColorStop(0, `rgba(214, 48, 28, ${0.26 * shimmer})`);
+      riverGrad.addColorStop(0.35, `rgba(255, 118, 30, ${0.34 * shimmer})`);
+      riverGrad.addColorStop(0.7, `rgba(255, 200, 74, ${0.28 * shimmer})`);
+      riverGrad.addColorStop(1, `rgba(230, 52, 42, ${0.26 * shimmer})`);
+
+      ctx.strokeStyle = riverGrad;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(pad + 5, pad + 5, w - 10, h - 10);
+
+      // Animated molten convection beads along north/south perimeter channels
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 6; i += 1) {
+        const fracTop = ((t * 0.08 + i / 6) % 1 + 1) % 1;
+        const fracBot = ((1 - t * 0.07 + i / 6) % 1 + 1) % 1;
+        const tx = pad + 24 + fracTop * (w - 48);
+        const bx = pad + 24 + fracBot * (w - 48);
+
+        ctx.fillStyle = `rgba(255, 168, 64, ${0.32 * shimmer})`;
+        ctx.beginPath();
+        ctx.ellipse(tx, pad + 5, 18, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.ellipse(bx, pad + h - 5, 18, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Under-platform glowing molten hearth spill glow
+      for (let i = 0; i < this.platforms.length; i += 1) {
+        const p = this.platforms[i];
+        const wave = 0.65 + Math.sin(t * 2.1 + i * 1.3) * 0.25;
+        const glow = ctx.createRadialGradient(
+          p.x + p.w * 0.5,
+          p.y + p.h * 0.5,
+          12,
+          p.x + p.w * 0.5,
+          p.y + p.h * 0.5,
+          Math.max(p.w, p.h) * 0.56
+        );
+        glow.addColorStop(0, `rgba(255, 124, 34, ${0.1 * wave})`);
+        glow.addColorStop(0.6, `rgba(210, 46, 30, ${0.06 * wave})`);
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(p.x - 10, p.y - 10, p.w + 20, p.h + 20);
+      }
+
       ctx.restore();
     }
 
@@ -2674,17 +2819,58 @@
     }
 
     renderFurnaces(ctx, time) {
+      const t = this.reducedMotion ? time * 0.35 : time;
       ctx.save();
       for (let i = 0; i < this.furnaces.length; i += 1) {
         const f = this.furnaces[i];
         const palette = BEAM_COLORS[f.type] || BEAM_COLORS.solar;
-        const pulse = 1 + Math.sin(time * 4 + i) * 0.08;
+        const pulse = 1 + Math.sin(t * 5 + i) * 0.1;
+        const isAether = f.type === 'aether';
 
+        // Outer volumetric furnace halo
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const aura = ctx.createRadialGradient(f.x, f.y, 4, f.x, f.y, f.radius * 2.2 * pulse);
+        aura.addColorStop(0, palette.spark);
+        aura.addColorStop(0.38, palette.outer);
+        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = aura;
         ctx.beginPath();
-        ctx.arc(f.x, f.y, f.radius * 1.7 * pulse, 0, Math.PI * 2);
-        ctx.fillStyle = palette.outer;
+        ctx.arc(f.x, f.y, f.radius * 2.2 * pulse, 0, Math.PI * 2);
         ctx.fill();
 
+        // Swirling furnace flame tongues around crucible rim
+        const emitAngle = Math.atan2(f.dirY, f.dirX);
+        for (let fl = 0; fl < 4; fl += 1) {
+          const swing = Math.sin(t * 8.5 + fl * 1.6 + i) * 0.28;
+          const a = emitAngle + (fl - 1.5) * 0.34 + swing;
+          const reach = f.radius * (1.2 + (fl % 2) * 0.26) * pulse;
+          ctx.fillStyle = isAether
+            ? fl % 2 === 0
+              ? 'rgba(56, 189, 248, 0.38)'
+              : 'rgba(186, 244, 255, 0.28)'
+            : fl % 2 === 0
+              ? 'rgba(255, 110, 28, 0.42)'
+              : 'rgba(255, 209, 102, 0.32)';
+          ctx.beginPath();
+          ctx.moveTo(f.x, f.y);
+          ctx.quadraticCurveTo(
+            f.x + Math.cos(a - 0.32) * reach * 0.65,
+            f.y + Math.sin(a - 0.32) * reach * 0.65,
+            f.x + Math.cos(a) * reach,
+            f.y + Math.sin(a) * reach
+          );
+          ctx.quadraticCurveTo(
+            f.x + Math.cos(a + 0.32) * reach * 0.65,
+            f.y + Math.sin(a + 0.32) * reach * 0.65,
+            f.x,
+            f.y
+          );
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Heavy cast-iron furnace shell
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
         ctx.fillStyle = '#1b1318';
@@ -2693,15 +2879,33 @@
         ctx.strokeStyle = '#d4963a';
         ctx.stroke();
 
+        // Rotating segmented brass aperture ring
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(t * 0.75 + i);
+        ctx.strokeStyle = isAether ? 'rgba(123, 227, 255, 0.55)' : 'rgba(255, 198, 92, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([7, 5]);
         ctx.beginPath();
-        ctx.arc(f.x, f.y, f.radius * 0.56, 0, Math.PI * 2);
-        ctx.fillStyle = palette.mid;
+        ctx.arc(0, 0, f.radius * 0.78, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Living incandescent furnace heart
+        const heartGrad = ctx.createRadialGradient(f.x, f.y, 1, f.x, f.y, f.radius * 0.62);
+        heartGrad.addColorStop(0, '#ffffff');
+        heartGrad.addColorStop(0.45, palette.core);
+        heartGrad.addColorStop(1, palette.mid);
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.radius * 0.58 * (0.94 + Math.sin(t * 11 + i) * 0.06), 0, Math.PI * 2);
+        ctx.fillStyle = heartGrad;
         ctx.fill();
 
         const nx = f.x + f.dirX * (f.radius - 2);
         const ny = f.y + f.dirY * (f.radius - 2);
         ctx.beginPath();
-        ctx.arc(nx, ny, 6, 0, Math.PI * 2);
+        ctx.arc(nx, ny, 6.5, 0, Math.PI * 2);
         ctx.fillStyle = palette.core;
         ctx.fill();
       }
@@ -3271,6 +3475,39 @@
     renderEffects(ctx) {
       ctx.save();
 
+      // Sparkling particles (twinkling 4-point star flares)
+      if (this.sparkles.length > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < this.sparkles.length; i += 1) {
+          const sp = this.sparkles[i];
+          const progress = sp.life / sp.maxLife;
+          const alpha = Math.sin(progress * Math.PI);
+          if (alpha <= 0.02) continue;
+          const r = sp.size * (0.65 + alpha * 0.65);
+
+          ctx.save();
+          ctx.translate(sp.x, sp.y);
+          ctx.rotate(sp.spin);
+          ctx.globalAlpha = alpha;
+          ctx.strokeStyle = sp.color;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-r * 1.45, 0);
+          ctx.lineTo(r * 1.45, 0);
+          ctx.moveTo(0, -r * 1.45);
+          ctx.lineTo(0, r * 1.45);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(1, r * 0.36), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
       for (let i = 0; i < this.ripples.length; i += 1) {
         const rp = this.ripples[i];
         ctx.strokeStyle = rp.color;
@@ -3289,6 +3526,23 @@
         ctx.globalAlpha = alpha;
         ctx.fillStyle = lbl.color;
         ctx.fillText(lbl.text, lbl.x, lbl.y);
+      }
+
+      // Smooth golden-aether ward entry fade transition
+      if (this.wardTransition > 0.01) {
+        const transGrad = ctx.createRadialGradient(
+          CONFIG.LOGICAL_WIDTH * 0.5,
+          CONFIG.LOGICAL_HEIGHT * 0.5,
+          30,
+          CONFIG.LOGICAL_WIDTH * 0.5,
+          CONFIG.LOGICAL_HEIGHT * 0.5,
+          CONFIG.LOGICAL_WIDTH * 0.65
+        );
+        transGrad.addColorStop(0, `rgba(255, 226, 150, ${0.18 * this.wardTransition})`);
+        transGrad.addColorStop(0.55, `rgba(56, 189, 248, ${0.12 * this.wardTransition})`);
+        transGrad.addColorStop(1, `rgba(12, 8, 14, ${0.65 * this.wardTransition})`);
+        ctx.fillStyle = transGrad;
+        ctx.fillRect(0, 0, CONFIG.LOGICAL_WIDTH, CONFIG.LOGICAL_HEIGHT);
       }
 
       ctx.restore();
@@ -3622,6 +3876,7 @@
 
       this.dom = {};
       this.hudReceiverNodes = [];
+      this.playerTrail = [];
       this.ctx = null;
 
       this.audio = new ForgeAudio();
@@ -4107,6 +4362,7 @@
       this.suppressNextClick = false;
       this.stallTimer = 0;
       this.player = this.createInitialPlayer();
+      this.playerTrail = [];
       const spawn = this.environment.loadWard(this.ward);
       this.player.x = spawn.x;
       this.player.y = spawn.y;
@@ -4861,6 +5117,23 @@
       this.environment.update(dt, this.player);
       this.syncHud();
 
+      // Update player sunlight-prism trail snapshots
+      for (let i = this.playerTrail.length - 1; i >= 0; i -= 1) {
+        this.playerTrail[i].life -= dt;
+        if (this.playerTrail[i].life <= 0) {
+          this.playerTrail.splice(i, 1);
+        }
+      }
+      if (Math.hypot(this.player.vx, this.player.vy) > 25) {
+        const last = this.playerTrail[this.playerTrail.length - 1];
+        if (!last || Math.hypot(this.player.x - last.x, this.player.y - last.y) > 5) {
+          this.playerTrail.push({ x: this.player.x, y: this.player.y, life: 0.34, maxLife: 0.34 });
+          if (this.playerTrail.length > 18) {
+            this.playerTrail.shift();
+          }
+        }
+      }
+
       if (this.environment.isPlayerAtOpenGate(this.player)) {
         const timeBonus = Math.max(100, Math.round(500 - this.elapsedTime * 8));
         this.score += 500 * this.ward + timeBonus;
@@ -4903,6 +5176,25 @@
       const pulse = 1 + Math.sin(this.elapsedTime * 4) * 0.08 + speedRatio * 0.08;
 
       ctx.save();
+      // Tapered sunlight-aether trail behind the moving prism orb
+      if (this.playerTrail.length > 1) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 1; i < this.playerTrail.length; i += 1) {
+          const prev = this.playerTrail[i - 1];
+          const curr = this.playerTrail[i];
+          const frac = Math.max(0, curr.life / curr.maxLife);
+          ctx.strokeStyle = `rgba(255, 198, 92, ${frac * 0.42})`;
+          ctx.lineWidth = Math.max(1.5, radius * 0.9 * frac);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(prev.x, prev.y);
+          ctx.lineTo(curr.x, curr.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       ctx.beginPath();
       ctx.arc(x, y, radius * 2.0 * pulse, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
