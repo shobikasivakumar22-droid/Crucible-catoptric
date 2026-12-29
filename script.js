@@ -23,9 +23,11 @@
     GRID_SIZE: 40,
     WARD_PADDING: 16,
     PLAYER_RADIUS: 14,
-    PLAYER_SPEED: 255,
-    INTERACT_RADIUS: 68,
-    CLICK_INTERACT_RADIUS: 105,
+    PLAYER_SPEED: 265,
+    PLAYER_ACCEL: 2100,
+    PLAYER_FRICTION: 15,
+    INTERACT_RADIUS: 72,
+    CLICK_INTERACT_RADIUS: 120,
     MAX_BEAM_BOUNCES: 10,
   });
 
@@ -201,7 +203,7 @@
   ];
 
   /**
-   * Lightweight Web Audio synthesizer for steampunk brass/optical chimes.
+   * Web Audio synthesizer for steampunk brass, steam, and optical feedback.
    */
   class ForgeAudio {
     constructor() {
@@ -242,6 +244,37 @@
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + duration + 0.02);
+    }
+
+    playMirrorTurn(angleIndex, direction = 1) {
+      const base = 420 + angleIndex * 48 + (direction > 0 ? 30 : -20);
+      this.playChime(base, 0.085, 0.05, 'triangle');
+      this.playChime(base * 1.5, 0.05, 0.025, 'sine');
+    }
+
+    playSwitchToggle(isOpen) {
+      if (isOpen) {
+        this.playChime(280, 0.12, 0.055, 'sawtooth');
+        this.playChime(560, 0.16, 0.05, 'triangle');
+      } else {
+        this.playChime(420, 0.11, 0.05, 'triangle');
+        this.playChime(220, 0.14, 0.045, 'sawtooth');
+      }
+    }
+
+    playSealCharged() {
+      this.playChime(523.25, 0.14, 0.055, 'triangle');
+      this.playChime(659.25, 0.18, 0.05, 'sine');
+    }
+
+    playGateUnsealed() {
+      this.playChime(523.25, 0.18, 0.06, 'triangle');
+      this.playChime(659.25, 0.22, 0.055, 'triangle');
+      this.playChime(783.99, 0.28, 0.06, 'sine');
+    }
+
+    playDenied() {
+      this.playChime(190, 0.08, 0.04, 'square');
     }
   }
 
@@ -770,9 +803,9 @@
 
   /**
    * 2D Foundry Hall Environment:
-   * Manages walkable platforms, solid iron walls/boilers, blast shutters,
-   * steam valves, furnace emitters, rotatable catoptric mirrors, raycasted
-   * light beams, optical receptor locks, and the ward exit gate.
+   * Manages walkable platforms, solid iron walls/boilers, animated blast shutters,
+   * steam valve switches, furnace emitters, smooth-turning catoptric mirror panels,
+   * raycasted light beams, optical receptor locks, and interactive visual feedback.
    */
   class FoundryEnvironment {
     constructor(audio) {
@@ -785,8 +818,10 @@
       this.furnaces = [];
       this.mirrors = [];
       this.receptors = [];
-      this.gate = { x: 820, y: 135, radius: 24, open: false };
+      this.gate = { x: 820, y: 135, radius: 24, open: false, openProgress: 0 };
       this.beams = [];
+      this.ripples = [];
+      this.floatingLabels = [];
       this.toastMessage = '';
       this.toastTimer = 0;
     }
@@ -796,22 +831,47 @@
       this.blueprint = bp;
       this.platforms = bp.platforms.map((p) => ({ ...p }));
       this.walls = bp.walls.map((w) => ({ ...w }));
-      this.shutters = bp.shutters.map((s) => ({ ...s }));
-      this.valves = bp.valves.map((v) => ({ ...v, wasStanding: false }));
+      this.shutters = bp.shutters.map((s) => ({
+        ...s,
+        slideProgress: s.open ? 1 : 0,
+      }));
+      this.valves = bp.valves.map((v) => ({
+        ...v,
+        wasStanding: false,
+        spinAngle: 0,
+        glowProgress: v.active ? 1 : 0,
+      }));
       this.furnaces = bp.furnaces.map((f) => ({ ...f }));
-      this.mirrors = bp.mirrors.map((m) => ({ ...m }));
-      this.receptors = bp.receptors.map((r) => ({ ...r }));
-      this.gate = { ...bp.gate, open: false };
-      this.toastMessage = `${bp.name}: Align the mirrors to power all seals`;
+      this.mirrors = bp.mirrors.map((m) => ({
+        ...m,
+        visualSteps: m.angleIndex,
+        displayAngle: (m.angleIndex * Math.PI) / 4,
+      }));
+      this.receptors = bp.receptors.map((r) => ({
+        ...r,
+        chargeProgress: 0,
+      }));
+      this.gate = { ...bp.gate, open: false, openProgress: 0 };
+      this.ripples = [];
+      this.floatingLabels = [];
+      this.toastMessage = `${bp.name}: Align mirrors & switches to power all seals`;
       this.toastTimer = 3.2;
 
-      this.recomputeBeams();
+      this.recomputeBeams(true);
       return { ...bp.spawn };
     }
 
-    showToast(text, duration = 1.8) {
+    showToast(text, duration = 1.9) {
       this.toastMessage = text;
       this.toastTimer = duration;
+    }
+
+    addRipple(x, y, maxR = 44, color = '#7be3ff') {
+      this.ripples.push({ x, y, r: 8, maxR, color, alpha: 0.9 });
+    }
+
+    addFloatingLabel(x, y, text, color = '#fff3c4') {
+      this.floatingLabels.push({ x, y: y - 10, text, color, life: 0, maxLife: 0.95 });
     }
 
     getSolidColliders() {
@@ -834,7 +894,6 @@
         this.pushCircleOutOfRect(player, solids[i]);
       }
 
-      // Furnaces also act as circular solid machinery
       for (let i = 0; i < this.furnaces.length; i += 1) {
         this.pushCircleOutOfCircle(player, this.furnaces[i]);
       }
@@ -855,7 +914,6 @@
         circle.x += (dx / dist) * overlap;
         circle.y += (dy / dist) * overlap;
       } else {
-        // Circle center inside rect: push out along shallowest axis
         const left = circle.x - rect.x;
         const right = rect.x + rect.w - circle.x;
         const top = circle.y - rect.y;
@@ -885,28 +943,65 @@
         this.toastTimer = Math.max(0, this.toastTimer - dt);
       }
 
-      // Check valve pressure plates
-      let shutterChanged = false;
+      // Smoothly animate mirror panels toward their target angle
+      for (let i = 0; i < this.mirrors.length; i += 1) {
+        const m = this.mirrors[i];
+        const target = (m.visualSteps * Math.PI) / 4;
+        m.displayAngle += (target - m.displayAngle) * Math.min(1, dt * 18);
+      }
+
+      // Smoothly animate blast shutters sliding open/closed
+      for (let i = 0; i < this.shutters.length; i += 1) {
+        const s = this.shutters[i];
+        const target = s.open ? 1 : 0;
+        s.slideProgress += (target - s.slideProgress) * Math.min(1, dt * 9);
+      }
+
+      // Check valve pressure plates & animate switch wheels
       for (let i = 0; i < this.valves.length; i += 1) {
         const valve = this.valves[i];
         const dist = Math.hypot(player.x - valve.x, player.y - valve.y);
         const standing = dist <= valve.radius + player.radius * 0.65;
 
         if (standing && !valve.wasStanding) {
-          valve.active = !valve.active;
-          const shutter = this.shutters.find((s) => s.id === valve.targetShutter);
-          if (shutter) {
-            shutter.open = valve.active;
-            shutterChanged = true;
-            this.audio.playChime(valve.active ? 540 : 320, 0.14, 0.06);
-            this.showToast(valve.active ? 'Blast Shutter Opened!' : 'Blast Shutter Closed');
-          }
+          this.toggleValve(valve);
         }
         valve.wasStanding = standing;
+
+        const targetGlow = valve.active ? 1 : 0;
+        valve.glowProgress += (targetGlow - valve.glowProgress) * Math.min(1, dt * 8);
+        if (valve.active) {
+          valve.spinAngle += dt * 1.8;
+        }
       }
 
-      if (shutterChanged) {
-        this.recomputeBeams();
+      // Smoothly animate receptor crystal charge & ward gate iris
+      for (let i = 0; i < this.receptors.length; i += 1) {
+        const r = this.receptors[i];
+        const target = r.powered ? 1 : 0;
+        r.chargeProgress += (target - r.chargeProgress) * Math.min(1, dt * 9);
+      }
+      const gateTarget = this.gate.open ? 1 : 0;
+      this.gate.openProgress += (gateTarget - this.gate.openProgress) * Math.min(1, dt * 6);
+
+      // Update ripple rings
+      for (let i = this.ripples.length - 1; i >= 0; i -= 1) {
+        const rp = this.ripples[i];
+        rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 10);
+        rp.alpha -= dt * 1.9;
+        if (rp.alpha <= 0.02) {
+          this.ripples.splice(i, 1);
+        }
+      }
+
+      // Update floating feedback labels
+      for (let i = this.floatingLabels.length - 1; i >= 0; i -= 1) {
+        const lbl = this.floatingLabels[i];
+        lbl.life += dt;
+        lbl.y -= dt * 26;
+        if (lbl.life >= lbl.maxLife) {
+          this.floatingLabels.splice(i, 1);
+        }
       }
     }
 
@@ -924,35 +1019,122 @@
       return best;
     }
 
-    rotateNearestMirror(player) {
-      const mirror = this.findNearestMirror(player.x, player.y, CONFIG.INTERACT_RADIUS);
-      if (!mirror) return false;
-      this.rotateMirror(mirror);
-      return true;
+    findNearestValve(x, y, maxRadius) {
+      let best = null;
+      let bestDist = maxRadius;
+      for (let i = 0; i < this.valves.length; i += 1) {
+        const v = this.valves[i];
+        const d = Math.hypot(x - v.x, y - v.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = v;
+        }
+      }
+      return best;
     }
 
-    handleCanvasClick(logicalX, logicalY, player) {
-      const clicked = this.findNearestMirror(logicalX, logicalY, 34);
-      if (!clicked) return false;
+    findNearestInteractable(x, y, maxRadius) {
+      const m = this.findNearestMirror(x, y, maxRadius);
+      const v = this.findNearestValve(x, y, maxRadius);
+      if (m && v) {
+        const dm = Math.hypot(x - m.x, y - m.y);
+        const dv = Math.hypot(x - v.x, y - v.y);
+        return dm <= dv ? { kind: 'mirror', item: m } : { kind: 'valve', item: v };
+      }
+      if (m) return { kind: 'mirror', item: m };
+      if (v) return { kind: 'valve', item: v };
+      return null;
+    }
 
-      const distToPlayer = Math.hypot(player.x - clicked.x, player.y - clicked.y);
-      if (distToPlayer <= CONFIG.CLICK_INTERACT_RADIUS) {
-        this.rotateMirror(clicked);
+    detectHover(mx, my) {
+      const mirror = this.findNearestMirror(mx, my, 28);
+      if (mirror) return { kind: 'mirror', item: mirror };
+
+      const valve = this.findNearestValve(mx, my, 28);
+      if (valve) return { kind: 'valve', item: valve };
+
+      if (Math.hypot(mx - this.gate.x, my - this.gate.y) <= this.gate.radius + 8) {
+        return { kind: 'gate', item: this.gate };
+      }
+
+      for (let i = 0; i < this.receptors.length; i += 1) {
+        const r = this.receptors[i];
+        if (Math.hypot(mx - r.x, my - r.y) <= r.radius + 8) {
+          return { kind: 'receptor', item: r };
+        }
+      }
+
+      for (let i = 0; i < this.shutters.length; i += 1) {
+        const s = this.shutters[i];
+        if (mx >= s.x - 6 && mx <= s.x + s.w + 6 && my >= s.y - 6 && my <= s.y + s.h + 6) {
+          return { kind: 'shutter', item: s };
+        }
+      }
+
+      for (let i = 0; i < this.furnaces.length; i += 1) {
+        const f = this.furnaces[i];
+        if (Math.hypot(mx - f.x, my - f.y) <= f.radius + 6) {
+          return { kind: 'furnace', item: f };
+        }
+      }
+
+      return null;
+    }
+
+    interactNearest(player, direction = 1) {
+      const target = this.findNearestInteractable(player.x, player.y, CONFIG.INTERACT_RADIUS);
+      if (!target) return false;
+
+      if (target.kind === 'mirror') {
+        this.rotateMirror(target.item, direction);
         return true;
       }
 
-      this.audio.playChime(220, 0.07, 0.04);
-      this.showToast('Move closer to rotate this mirror');
+      if (target.kind === 'valve') {
+        this.toggleValve(target.item);
+        return true;
+      }
+
       return false;
     }
 
-    rotateMirror(mirror) {
-      mirror.angleIndex = (mirror.angleIndex + 1) % 4;
-      this.audio.playChime(460 + mirror.angleIndex * 45, 0.08, 0.05);
+    rotateMirror(mirror, direction = 1) {
+      const step = direction >= 0 ? 1 : -1;
+      mirror.visualSteps += step;
+      mirror.angleIndex = ((mirror.visualSteps % 4) + 4) % 4;
+
+      this.audio.playMirrorTurn(mirror.angleIndex, step);
+      this.addRipple(mirror.x, mirror.y, 44, '#7be3ff');
+      this.addFloatingLabel(mirror.x, mirror.y - 16, step > 0 ? '+45°' : '-45°', '#7be3ff');
       this.recomputeBeams();
     }
 
-    recomputeBeams() {
+    toggleValve(valve) {
+      valve.active = !valve.active;
+      valve.spinAngle += 0.85;
+      const shutter = this.shutters.find((s) => s.id === valve.targetShutter);
+      if (shutter) {
+        shutter.open = valve.active;
+        this.audio.playSwitchToggle(valve.active);
+        this.addRipple(valve.x, valve.y, 46, valve.active ? '#5eead4' : '#ff7b1c');
+        this.addRipple(
+          shutter.x + shutter.w / 2,
+          shutter.y + shutter.h / 2,
+          56,
+          valve.active ? '#5eead4' : '#ff3547'
+        );
+        this.addFloatingLabel(
+          valve.x,
+          valve.y - 16,
+          valve.active ? 'OPENED' : 'CLOSED',
+          valve.active ? '#5eead4' : '#ffb347'
+        );
+        this.showToast(valve.active ? 'Blast Shutter Opened!' : 'Blast Shutter Closed');
+        this.recomputeBeams();
+      }
+    }
+
+    recomputeBeams(silent = false) {
       const prevPowered = new Set(this.receptors.filter((r) => r.powered).map((r) => r.id));
       for (let i = 0; i < this.receptors.length; i += 1) {
         this.receptors[i].powered = false;
@@ -972,18 +1154,25 @@
         const r = this.receptors[i];
         if (r.powered && !prevPowered.has(r.id)) {
           newlyLit += 1;
+          if (!silent) {
+            this.addRipple(r.x, r.y, 58, BEAM_COLORS[r.type].spark);
+            this.addFloatingLabel(r.x, r.y - 18, 'SEALED!', '#5eead4');
+          }
         }
       }
 
       const wasOpen = this.gate.open;
       this.gate.open = this.receptors.length > 0 && this.receptors.every((r) => r.powered);
 
-      if (this.gate.open && !wasOpen) {
-        this.audio.playChime(660, 0.22, 0.07);
-        this.showToast('All Seals Aligned! Enter the Ward Gate!', 3.0);
-      } else if (newlyLit > 0) {
-        this.audio.playChime(580, 0.14, 0.06);
-        this.showToast('Optical Seal Charged!');
+      if (!silent) {
+        if (this.gate.open && !wasOpen) {
+          this.audio.playGateUnsealed();
+          this.addRipple(this.gate.x, this.gate.y, 70, '#5eead4');
+          this.showToast('All Seals Aligned! Enter the Ward Gate!', 3.2);
+        } else if (newlyLit > 0) {
+          this.audio.playSealCharged();
+          this.showToast('Optical Seal Charged!');
+        }
       }
     }
 
@@ -1000,14 +1189,12 @@
         let hitKind = 'bounds';
         let hitObj = null;
 
-        // 1. Arena bounds
         const boundT = this.intersectRayBounds(originX, originY, dirX, dirY);
         if (boundT < closestT) {
           closestT = boundT;
           hitKind = 'bounds';
         }
 
-        // 2. Solid walls & closed shutters
         for (let i = 0; i < solids.length; i += 1) {
           const t = this.intersectRayRect(originX, originY, dirX, dirY, solids[i]);
           if (t !== null && t < closestT) {
@@ -1017,7 +1204,6 @@
           }
         }
 
-        // 3. Receptors
         for (let i = 0; i < this.receptors.length; i += 1) {
           const r = this.receptors[i];
           const t = this.intersectRayCircle(originX, originY, dirX, dirY, r.x, r.y, r.radius);
@@ -1028,7 +1214,6 @@
           }
         }
 
-        // 4. Mirrors
         for (let i = 0; i < this.mirrors.length; i += 1) {
           const m = this.mirrors[i];
           if (m.id === lastMirrorId) continue;
@@ -1057,7 +1242,6 @@
           break;
         }
 
-        // Reflect off double-sided mirror
         const phi = (hitObj.angleIndex * Math.PI) / 4;
         let nx = -Math.sin(phi);
         let ny = Math.cos(phi);
@@ -1068,7 +1252,6 @@
           dot = -dot;
         }
 
-        // Grazing edge absorbs/stops beam cleanly
         if (Math.abs(dot) < 0.2) {
           break;
         }
@@ -1144,18 +1327,22 @@
       return { powered, total: this.receptors.length };
     }
 
-    render(ctx, time, player) {
+    render(ctx, time, player, hoverTarget, moveTarget) {
       this.renderHallFloor(ctx);
       this.renderPlatforms(ctx);
-      this.renderValves(ctx, time);
-      this.renderGate(ctx, time);
+      this.renderConduitLinks(ctx, time);
+      this.renderValves(ctx, time, hoverTarget);
+      this.renderGate(ctx, time, hoverTarget);
       this.renderWalls(ctx);
       this.renderShutters(ctx, time);
       this.renderBeams(ctx, time);
       this.renderFurnaces(ctx, time);
-      this.renderMirrors(ctx, time, player);
+      this.renderMirrors(ctx, time, player, hoverTarget);
       this.renderReceptors(ctx, time);
-      this.renderInteractionPrompt(ctx, player);
+      this.renderMoveTarget(ctx, time, moveTarget);
+      this.renderEffects(ctx);
+      this.renderHoverFeedback(ctx, time, player, hoverTarget);
+      this.renderInteractionPrompt(ctx, player, hoverTarget);
       this.renderToast(ctx);
     }
 
@@ -1165,7 +1352,6 @@
       const h = CONFIG.LOGICAL_HEIGHT - pad * 2;
 
       ctx.save();
-      // Foundry iron floor grid
       ctx.strokeStyle = 'rgba(212, 150, 58, 0.08)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -1179,7 +1365,6 @@
       }
       ctx.stroke();
 
-      // Hall perimeter brass frame
       ctx.strokeStyle = 'rgba(212, 150, 58, 0.48)';
       ctx.lineWidth = 2.5;
       ctx.strokeRect(pad, pad, w, h);
@@ -1197,7 +1382,6 @@
         ctx.fillStyle = grad;
         ctx.fillRect(p.x, p.y, p.w, p.h);
 
-        // Industrial grate stripes
         ctx.strokeStyle = 'rgba(255, 198, 112, 0.07)';
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -1207,7 +1391,6 @@
         }
         ctx.stroke();
 
-        // Brass catwalk border & corner rivets
         ctx.strokeStyle = 'rgba(212, 150, 58, 0.42)';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(p.x, p.y, p.w, p.h);
@@ -1224,13 +1407,37 @@
           ctx.fill();
         });
 
-        // Subtle stenciled hall label
         if (p.label) {
           ctx.fillStyle = 'rgba(255, 215, 150, 0.22)';
           ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
           ctx.fillText(p.label, p.x + 12, p.y + 18);
         }
       }
+      ctx.restore();
+    }
+
+    renderConduitLinks(ctx, time) {
+      ctx.save();
+      for (let i = 0; i < this.valves.length; i += 1) {
+        const v = this.valves[i];
+        const s = this.shutters.find((sh) => sh.id === v.targetShutter);
+        if (!s) continue;
+
+        const sx = s.x + s.w / 2;
+        const sy = s.y + s.h / 2;
+
+        ctx.strokeStyle = v.active
+          ? 'rgba(94, 234, 212, 0.42)'
+          : 'rgba(255, 123, 28, 0.24)';
+        ctx.lineWidth = v.active ? 2.4 : 1.6;
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = v.active ? -time * 28 : 0;
+        ctx.beginPath();
+        ctx.moveTo(v.x, v.y);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
       ctx.restore();
     }
 
@@ -1256,7 +1463,6 @@
         ctx.lineWidth = 2;
         ctx.strokeRect(w.x, w.y, w.w, w.h);
 
-        // Glowing vent slot on boiler blocks
         if (w.style === 'boiler') {
           ctx.fillStyle = 'rgba(255, 88, 36, 0.72)';
           ctx.fillRect(w.x + 8, w.y + w.h * 0.5 - 3, Math.max(8, w.w - 16), 6);
@@ -1269,58 +1475,62 @@
       ctx.save();
       for (let i = 0; i < this.shutters.length; i += 1) {
         const s = this.shutters[i];
-        if (s.open) {
-          // Retracted brass frame showing open beam lane
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-          ctx.setLineDash([4, 4]);
-          ctx.strokeRect(s.x, s.y, s.w, s.h);
-          ctx.setLineDash([]);
-          continue;
-        }
+        const openFrac = s.slideProgress;
 
-        const pulse = 0.7 + Math.sin(time * 5) * 0.25;
-        ctx.fillStyle = '#2d1519';
-        ctx.fillRect(s.x, s.y, s.w, s.h);
-        ctx.strokeStyle = `rgba(255, 65, 75, ${0.85 * pulse})`;
-        ctx.lineWidth = 2;
+        // Open doorway track frame
+        ctx.strokeStyle = openFrac > 0.5 ? 'rgba(94, 234, 212, 0.42)' : 'rgba(255, 65, 75, 0.5)';
+        ctx.setLineDash([4, 4]);
         ctx.strokeRect(s.x, s.y, s.w, s.h);
+        ctx.setLineDash([]);
 
-        // Hazard diagonal stripes
-        ctx.strokeStyle = 'rgba(255, 179, 71, 0.55)';
-        ctx.beginPath();
-        for (let y = s.y + 10; y < s.y + s.h - 4; y += 16) {
-          ctx.moveTo(s.x + 3, y);
-          ctx.lineTo(s.x + s.w - 3, y + 8);
-        }
-        ctx.stroke();
+        if (openFrac >= 0.98) continue;
+
+        // Sliding armored leaf splits/retracts toward top and bottom
+        const leafH = (s.h / 2) * (1 - openFrac);
+        const pulse = 0.75 + Math.sin(time * 5) * 0.2;
+
+        ctx.fillStyle = '#2d1519';
+        ctx.fillRect(s.x, s.y, s.w, leafH);
+        ctx.fillRect(s.x, s.y + s.h - leafH, s.w, leafH);
+
+        ctx.strokeStyle = `rgba(255, 65, 75, ${0.88 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(s.x, s.y, s.w, leafH);
+        ctx.strokeRect(s.x, s.y + s.h - leafH, s.w, leafH);
       }
       ctx.restore();
     }
 
-    renderValves(ctx, time) {
+    renderValves(ctx, time, hoverTarget) {
       ctx.save();
       for (let i = 0; i < this.valves.length; i += 1) {
         const v = this.valves[i];
+        const isHovered = hoverTarget && hoverTarget.kind === 'valve' && hoverTarget.item.id === v.id;
         const isBlue = v.color === 'aether';
         const glowColor = v.active
-          ? 'rgba(94, 234, 212, 0.8)'
+          ? 'rgba(94, 234, 212, 0.85)'
           : isBlue
-            ? 'rgba(56, 189, 248, 0.65)'
-            : 'rgba(255, 123, 28, 0.7)';
+            ? 'rgba(56, 189, 248, 0.7)'
+            : 'rgba(255, 123, 28, 0.75)';
+
+        if (v.glowProgress > 0.05) {
+          ctx.beginPath();
+          ctx.arc(v.x, v.y, v.radius + 10, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(94, 234, 212, ${0.18 * v.glowProgress})`;
+          ctx.fill();
+        }
 
         ctx.beginPath();
         ctx.arc(v.x, v.y, v.radius + 5, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(18, 14, 20, 0.9)';
+        ctx.fillStyle = 'rgba(18, 14, 20, 0.92)';
         ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = glowColor;
+        ctx.lineWidth = isHovered ? 2.6 : 2;
+        ctx.strokeStyle = isHovered ? '#ffffff' : glowColor;
         ctx.stroke();
 
-        // Spinning valve wheel spokes
-        const rot = v.active ? time * 1.4 : 0;
         ctx.save();
         ctx.translate(v.x, v.y);
-        ctx.rotate(rot);
+        ctx.rotate(v.spinAngle);
         ctx.strokeStyle = v.active ? '#5eead4' : '#ffd166';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -1332,10 +1542,10 @@
         ctx.stroke();
         ctx.restore();
 
-        ctx.fillStyle = 'rgba(255, 240, 200, 0.75)';
+        ctx.fillStyle = 'rgba(255, 240, 200, 0.8)';
         ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(v.active ? 'OPEN' : 'VALVE', v.x, v.y + v.radius + 15);
+        ctx.fillText(v.active ? 'OPEN' : 'SWITCH', v.x, v.y + v.radius + 15);
       }
       ctx.restore();
     }
@@ -1347,13 +1557,11 @@
         const palette = BEAM_COLORS[f.type] || BEAM_COLORS.solar;
         const pulse = 1 + Math.sin(time * 4 + i) * 0.08;
 
-        // Outer heat/arc glow
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.radius * 1.7 * pulse, 0, Math.PI * 2);
         ctx.fillStyle = palette.outer;
         ctx.fill();
 
-        // Iron crucible housing
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
         ctx.fillStyle = '#1b1318';
@@ -1362,13 +1570,11 @@
         ctx.strokeStyle = '#d4963a';
         ctx.stroke();
 
-        // Glowing core aperture
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.radius * 0.56, 0, Math.PI * 2);
         ctx.fillStyle = palette.mid;
         ctx.fill();
 
-        // Emitter nozzle pointing along beam direction
         const nx = f.x + f.dirX * (f.radius - 2);
         const ny = f.y + f.dirY * (f.radius - 2);
         ctx.beginPath();
@@ -1391,7 +1597,6 @@
         for (let s = 0; s < beam.segments.length; s += 1) {
           const seg = beam.segments[s];
 
-          // Outer volumetric beam glow
           ctx.strokeStyle = pal.outer;
           ctx.lineWidth = 13 * flicker;
           ctx.lineCap = 'round';
@@ -1400,7 +1605,6 @@
           ctx.lineTo(seg.x2, seg.y2);
           ctx.stroke();
 
-          // Mid hue beam
           ctx.strokeStyle = pal.mid;
           ctx.lineWidth = 5;
           ctx.beginPath();
@@ -1408,7 +1612,6 @@
           ctx.lineTo(seg.x2, seg.y2);
           ctx.stroke();
 
-          // White-hot core beam
           ctx.strokeStyle = pal.core;
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -1416,7 +1619,6 @@
           ctx.lineTo(seg.x2, seg.y2);
           ctx.stroke();
 
-          // Impact / reflection flare at segment end
           ctx.fillStyle = pal.spark;
           ctx.beginPath();
           ctx.arc(seg.x2, seg.y2, 5.5 * flicker, 0, Math.PI * 2);
@@ -1427,47 +1629,47 @@
       ctx.restore();
     }
 
-    renderMirrors(ctx, time, player) {
+    renderMirrors(ctx, time, player, hoverTarget) {
       const nearest = this.findNearestMirror(player.x, player.y, CONFIG.INTERACT_RADIUS);
 
       ctx.save();
       for (let i = 0; i < this.mirrors.length; i += 1) {
         const m = this.mirrors[i];
         const isHighlighted = nearest && nearest.id === m.id;
-        const phi = (m.angleIndex * Math.PI) / 4;
+        const isHovered = hoverTarget && hoverTarget.kind === 'mirror' && hoverTarget.item.id === m.id;
+        const phi = m.displayAngle;
 
-        // Brass pedestal base
         ctx.beginPath();
         ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
         ctx.fillStyle = '#18141c';
         ctx.fill();
-        ctx.lineWidth = isHighlighted ? 2.5 : 1.5;
-        ctx.strokeStyle = isHighlighted ? '#7be3ff' : 'rgba(212, 150, 58, 0.65)';
+        ctx.lineWidth = isHighlighted || isHovered ? 2.5 : 1.5;
+        ctx.strokeStyle = isHovered ? '#ffffff' : isHighlighted ? '#7be3ff' : 'rgba(212, 150, 58, 0.72)';
         ctx.stroke();
 
-        if (isHighlighted) {
+        if (isHighlighted || isHovered) {
           ctx.beginPath();
           ctx.arc(m.x, m.y, m.radius + 6 + Math.sin(time * 6) * 2, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(123, 227, 255, 0.45)';
+          ctx.strokeStyle = isHovered ? 'rgba(255, 224, 140, 0.6)' : 'rgba(123, 227, 255, 0.45)';
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }
 
-        // Specular reflective mirror bar
+        // Smoothly animated reflective mirror blade
         const len = 14;
         const dx = Math.cos(phi) * len;
         const dy = Math.sin(phi) * len;
 
         ctx.lineCap = 'round';
         ctx.strokeStyle = '#ffd166';
-        ctx.lineWidth = 6;
+        ctx.lineWidth = 6.5;
         ctx.beginPath();
         ctx.moveTo(m.x - dx, m.y - dy);
         ctx.lineTo(m.x + dx, m.y + dy);
         ctx.stroke();
 
         ctx.strokeStyle = '#e6fbff';
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.moveTo(m.x - dx, m.y - dy);
         ctx.lineTo(m.x + dx, m.y + dy);
@@ -1483,26 +1685,27 @@
         const pal = BEAM_COLORS[r.type] || BEAM_COLORS.solar;
         const pulse = r.powered ? 1 + Math.sin(time * 7) * 0.14 : 1;
 
-        if (r.powered) {
+        if (r.chargeProgress > 0.05) {
           ctx.beginPath();
-          ctx.arc(r.x, r.y, r.radius * 1.9 * pulse, 0, Math.PI * 2);
+          ctx.arc(r.x, r.y, r.radius * (1.2 + 0.75 * r.chargeProgress) * pulse, 0, Math.PI * 2);
           ctx.fillStyle = pal.outer;
+          ctx.globalAlpha = r.chargeProgress;
           ctx.fill();
+          ctx.globalAlpha = 1;
         }
 
-        // Diamond crystal seal
         ctx.save();
         ctx.translate(r.x, r.y);
         ctx.rotate(Math.PI / 4);
         ctx.fillStyle = r.powered ? pal.core : '#16121b';
-        ctx.strokeStyle = r.powered ? pal.mid : 'rgba(255, 255, 255, 0.32)';
+        ctx.strokeStyle = r.powered ? pal.mid : 'rgba(255, 255, 255, 0.35)';
         ctx.lineWidth = 2.5;
         const s = r.radius * 1.15;
         ctx.fillRect(-s / 2, -s / 2, s, s);
         ctx.strokeRect(-s / 2, -s / 2, s, s);
         ctx.restore();
 
-        ctx.fillStyle = r.powered ? '#5eead4' : 'rgba(255, 230, 190, 0.65)';
+        ctx.fillStyle = r.powered ? '#5eead4' : 'rgba(255, 230, 190, 0.7)';
         ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
         ctx.textAlign = 'center';
         ctx.fillText(r.powered ? 'SEALED' : pal.label, r.x, r.y + r.radius + 14);
@@ -1510,57 +1713,177 @@
       ctx.restore();
     }
 
-    renderGate(ctx, time) {
+    renderGate(ctx, time, hoverTarget) {
       const g = this.gate;
+      const isHovered = hoverTarget && hoverTarget.kind === 'gate';
       ctx.save();
 
-      if (g.open) {
+      if (g.openProgress > 0.04) {
         const pulse = 1 + Math.sin(time * 5) * 0.1;
-        const portal = ctx.createRadialGradient(g.x, g.y, 4, g.x, g.y, g.radius * 1.65 * pulse);
+        const portalR = g.radius * (1.1 + 0.65 * g.openProgress) * pulse;
+        const portal = ctx.createRadialGradient(g.x, g.y, 4, g.x, g.y, portalR);
         portal.addColorStop(0, '#ffffff');
         portal.addColorStop(0.35, '#5eead4');
         portal.addColorStop(0.7, 'rgba(56, 189, 248, 0.55)');
         portal.addColorStop(1, 'rgba(37, 99, 235, 0)');
         ctx.fillStyle = portal;
+        ctx.globalAlpha = g.openProgress;
         ctx.beginPath();
-        ctx.arc(g.x, g.y, g.radius * 1.65 * pulse, 0, Math.PI * 2);
+        ctx.arc(g.x, g.y, portalR, 0, Math.PI * 2);
         ctx.fill();
+        ctx.globalAlpha = 1;
       }
 
       ctx.beginPath();
       ctx.arc(g.x, g.y, g.radius, 0, Math.PI * 2);
       ctx.fillStyle = g.open ? 'rgba(18, 42, 52, 0.82)' : 'rgba(20, 14, 18, 0.9)';
       ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = g.open ? '#5eead4' : 'rgba(212, 150, 58, 0.5)';
+      ctx.lineWidth = isHovered ? 3.5 : 3;
+      ctx.strokeStyle = g.open ? '#5eead4' : isHovered ? '#ffd166' : 'rgba(212, 150, 58, 0.5)';
       ctx.stroke();
 
-      ctx.fillStyle = g.open ? '#e0f2fe' : 'rgba(212, 150, 58, 0.72)';
+      ctx.fillStyle = g.open ? '#e0f2fe' : 'rgba(212, 150, 58, 0.78)';
       ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(g.open ? 'EXIT GATE' : 'LOCKED', g.x, g.y + g.radius + 14);
       ctx.restore();
     }
 
-    renderInteractionPrompt(ctx, player) {
-      const mirror = this.findNearestMirror(player.x, player.y, CONFIG.INTERACT_RADIUS);
-      if (!mirror) return;
+    renderMoveTarget(ctx, time, moveTarget) {
+      if (!moveTarget) return;
 
       ctx.save();
-      ctx.fillStyle = 'rgba(10, 12, 18, 0.86)';
+      const pulse = 0.85 + Math.sin(time * 8) * 0.15;
+      ctx.strokeStyle = moveTarget.interact ? 'rgba(123, 227, 255, 0.85)' : 'rgba(255, 209, 102, 0.78)';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(moveTarget.x, moveTarget.y, 14 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    renderEffects(ctx) {
+      ctx.save();
+
+      for (let i = 0; i < this.ripples.length; i += 1) {
+        const rp = this.ripples[i];
+        ctx.strokeStyle = rp.color;
+        ctx.globalAlpha = Math.max(0, rp.alpha);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < this.floatingLabels.length; i += 1) {
+        const lbl = this.floatingLabels[i];
+        const alpha = Math.max(0, 1 - lbl.life / lbl.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = lbl.color;
+        ctx.fillText(lbl.text, lbl.x, lbl.y);
+      }
+
+      ctx.restore();
+    }
+
+    renderHoverFeedback(ctx, time, player, hoverTarget) {
+      if (!hoverTarget) return;
+      const { kind, item } = hoverTarget;
+
+      let cx = item.x;
+      let cy = item.y;
+      let label = '';
+
+      if (kind === 'mirror') {
+        const dist = Math.hypot(player.x - item.x, player.y - item.y);
+        const deg = item.angleIndex * 45;
+        label =
+          dist <= CONFIG.CLICK_INTERACT_RADIUS
+            ? `Mirror (${deg}°) • Click/Scroll or [E]/[Q]`
+            : `Mirror (${deg}°) • Click to approach & turn`;
+      } else if (kind === 'valve') {
+        const dist = Math.hypot(player.x - item.x, player.y - item.y);
+        label =
+          dist <= CONFIG.CLICK_INTERACT_RADIUS
+            ? `Switch (${item.active ? 'OPEN' : 'CLOSED'}) • Click or [E]`
+            : `Switch (${item.active ? 'OPEN' : 'CLOSED'}) • Click to approach`;
+      } else if (kind === 'shutter') {
+        cx = item.x + item.w / 2;
+        cy = item.y + item.h / 2;
+        label = item.open ? 'Blast Shutter • Open' : 'Blast Shutter • Controlled by Switch';
+      } else if (kind === 'receptor') {
+        const pal = BEAM_COLORS[item.type] || BEAM_COLORS.solar;
+        label = item.powered ? `${pal.label} Seal • Charged` : `${pal.label} Seal • Needs ${pal.label} Beam`;
+      } else if (kind === 'gate') {
+        label = item.open ? 'Ward Gate • Step inside to clear' : 'Ward Gate • Power all seals first';
+      } else if (kind === 'furnace') {
+        const pal = BEAM_COLORS[item.type] || BEAM_COLORS.solar;
+        label = `${pal.label} Furnace Emitter`;
+      }
+
+      if (!label) return;
+
+      ctx.save();
+      // Dashed interaction radius ring when hovering a mirror or valve
+      if (kind === 'mirror' || kind === 'valve') {
+        ctx.strokeStyle = 'rgba(123, 227, 255, 0.25)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 28 + Math.sin(time * 5) * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      const tw = ctx.measureText(label).width;
+      const boxW = tw + 18;
+      const boxH = 22;
+      const bx = Math.max(18, Math.min(CONFIG.LOGICAL_WIDTH - boxW - 18, cx - boxW / 2));
+      const by = cy - 48 < 22 ? cy + 30 : cy - 48;
+
+      ctx.fillStyle = 'rgba(9, 10, 16, 0.9)';
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = 'rgba(255, 209, 102, 0.72)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      ctx.fillStyle = '#fff3c4';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, bx + boxW / 2, by + 15);
+      ctx.restore();
+    }
+
+    renderInteractionPrompt(ctx, player, hoverTarget) {
+      const target = this.findNearestInteractable(player.x, player.y, CONFIG.INTERACT_RADIUS);
+      if (!target) return;
+      if (hoverTarget && hoverTarget.item && hoverTarget.item.id === target.item.id) {
+        return;
+      }
+
+      const item = target.item;
+      const prompt = target.kind === 'mirror' ? '[E]/[Q] Rotate Mirror' : '[E] Toggle Switch';
+
+      ctx.save();
+      ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      const boxW = ctx.measureText(prompt).width + 16;
+      const boxH = 22;
+      const bx = Math.max(20, Math.min(CONFIG.LOGICAL_WIDTH - boxW - 20, item.x - boxW / 2));
+      const by = item.y - 44 < 20 ? item.y + 28 : item.y - 44;
+
+      ctx.fillStyle = 'rgba(10, 12, 18, 0.88)';
       ctx.strokeStyle = '#7be3ff';
       ctx.lineWidth = 1;
-      const boxW = 138;
-      const boxH = 22;
-      const bx = Math.max(20, Math.min(CONFIG.LOGICAL_WIDTH - boxW - 20, mirror.x - boxW / 2));
-      const by = Math.max(20, mirror.y - 44);
       ctx.fillRect(bx, by, boxW, boxH);
       ctx.strokeRect(bx, by, boxW, boxH);
 
       ctx.fillStyle = '#e6fbff';
-      ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('[E] Rotate Mirror', bx + boxW / 2, by + 15);
+      ctx.fillText(prompt, bx + boxW / 2, by + 15);
       ctx.restore();
     }
 
@@ -1614,6 +1937,10 @@
       };
 
       this.keys = new Set();
+      this.mouse = { x: -100, y: -100, active: false, hovered: null };
+      this.moveTarget = null;
+      this.stallTimer = 0;
+
       this.dom = {};
       this.ctx = null;
 
@@ -1627,6 +1954,10 @@
       this.handleKeyUp = this.onKeyUp.bind(this);
       this.handleResize = this.configureCanvasResolution.bind(this);
       this.handleCanvasClick = this.onCanvasClick.bind(this);
+      this.handleCanvasContextMenu = this.onCanvasContextMenu.bind(this);
+      this.handleCanvasMouseMove = this.onCanvasMouseMove.bind(this);
+      this.handleCanvasMouseLeave = this.onCanvasMouseLeave.bind(this);
+      this.handleCanvasWheel = this.onCanvasWheel.bind(this);
     }
 
     createInitialPlayer() {
@@ -1674,6 +2005,7 @@
         hudSeals: document.getElementById('hud-seals'),
         hudScore: document.getElementById('hud-score'),
         btnPause: document.getElementById('btn-pause'),
+        btnRestartWard: document.getElementById('btn-restart-ward'),
         btnReset: document.getElementById('btn-reset'),
         overlay: document.getElementById('stage-overlay'),
         menuView: document.getElementById('menu-view'),
@@ -1712,7 +2044,12 @@
       window.addEventListener('keydown', this.handleKeyDown);
       window.addEventListener('keyup', this.handleKeyUp);
       window.addEventListener('resize', this.handleResize);
+
       this.dom.canvas.addEventListener('click', this.handleCanvasClick);
+      this.dom.canvas.addEventListener('contextmenu', this.handleCanvasContextMenu);
+      this.dom.canvas.addEventListener('mousemove', this.handleCanvasMouseMove);
+      this.dom.canvas.addEventListener('mouseleave', this.handleCanvasMouseLeave);
+      this.dom.canvas.addEventListener('wheel', this.handleCanvasWheel, { passive: false });
 
       this.dom.btnStart.addEventListener('click', () => {
         this.audio.playChime(520, 0.12, 0.06);
@@ -1792,6 +2129,7 @@
       });
 
       this.dom.btnPause.addEventListener('click', () => this.togglePause());
+      this.dom.btnRestartWard.addEventListener('click', () => this.restartCurrentWard());
       this.dom.btnReset.addEventListener('click', () => this.resetToMenu());
     }
 
@@ -1879,6 +2217,8 @@
         this.score = 0;
       }
       this.elapsedTime = 0;
+      this.moveTarget = null;
+      this.stallTimer = 0;
       this.player = this.createInitialPlayer();
       const spawn = this.environment.loadWard(this.ward);
       this.player.x = spawn.x;
@@ -1890,6 +2230,13 @@
     start() {
       this.resetWorld(false);
       this.setMenuView(MenuView.HOME);
+      this.setState(GameState.RUNNING);
+    }
+
+    restartCurrentWard() {
+      if (this.state !== GameState.RUNNING && this.state !== GameState.PAUSED) return;
+      this.audio.playChime(380, 0.1, 0.05);
+      this.resetWorld(true);
       this.setState(GameState.RUNNING);
     }
 
@@ -1937,6 +2284,7 @@
 
       const isActive = this.state === GameState.RUNNING || this.state === GameState.PAUSED;
       this.dom.btnPause.disabled = !isActive;
+      this.dom.btnRestartWard.disabled = !isActive;
       this.dom.btnReset.disabled = this.state === GameState.READY || this.state === GameState.BOOT;
       this.dom.btnPause.textContent = this.state === GameState.PAUSED ? 'Resume' : 'Pause';
     }
@@ -1950,6 +2298,7 @@
       }
 
       overlay.classList.remove('is-hidden');
+      this.dom.canvas.style.cursor = 'default';
 
       if (this.state === GameState.PAUSED) {
         this.setMenuView(MenuView.HOME);
@@ -1981,15 +2330,127 @@
       }
     }
 
+    getCanvasLogicalCoords(clientX, clientY) {
+      const rect = this.dom.canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      return {
+        x: ((clientX - rect.left) / rect.width) * CONFIG.LOGICAL_WIDTH,
+        y: ((clientY - rect.top) / rect.height) * CONFIG.LOGICAL_HEIGHT,
+      };
+    }
+
+    onCanvasMouseMove(event) {
+      const pt = this.getCanvasLogicalCoords(event.clientX, event.clientY);
+      if (!pt) return;
+      this.mouse.x = pt.x;
+      this.mouse.y = pt.y;
+      this.mouse.active = true;
+
+      if (this.state === GameState.RUNNING) {
+        this.mouse.hovered = this.environment.detectHover(pt.x, pt.y);
+        const isInteractive =
+          this.mouse.hovered &&
+          (this.mouse.hovered.kind === 'mirror' ||
+            this.mouse.hovered.kind === 'valve' ||
+            (this.mouse.hovered.kind === 'gate' && this.mouse.hovered.item.open));
+        this.dom.canvas.style.cursor = isInteractive ? 'pointer' : 'crosshair';
+      }
+    }
+
+    onCanvasMouseLeave() {
+      this.mouse.active = false;
+      this.mouse.hovered = null;
+      this.dom.canvas.style.cursor = 'crosshair';
+    }
+
     onCanvasClick(event) {
       if (this.state !== GameState.RUNNING) return;
-      const rect = this.dom.canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
+      const pt = this.getCanvasLogicalCoords(event.clientX, event.clientY);
+      if (!pt) return;
 
-      const lx = ((event.clientX - rect.left) / rect.width) * CONFIG.LOGICAL_WIDTH;
-      const ly = ((event.clientY - rect.top) / rect.height) * CONFIG.LOGICAL_HEIGHT;
-      if (this.environment.handleCanvasClick(lx, ly, this.player)) {
-        this.syncHud();
+      const hover = this.environment.detectHover(pt.x, pt.y);
+
+      if (hover && (hover.kind === 'mirror' || hover.kind === 'valve')) {
+        const dist = Math.hypot(this.player.x - hover.item.x, this.player.y - hover.item.y);
+        if (dist <= CONFIG.CLICK_INTERACT_RADIUS) {
+          if (hover.kind === 'mirror') {
+            this.environment.rotateMirror(hover.item, event.shiftKey ? -1 : 1);
+          } else {
+            this.environment.toggleValve(hover.item);
+          }
+          this.syncHud();
+        } else {
+          // Smoothly walk toward the clicked mechanism and activate on arrival
+          this.moveTarget = {
+            x: hover.item.x,
+            y: hover.item.y,
+            interact: { kind: hover.kind, item: hover.item, dir: event.shiftKey ? -1 : 1 },
+          };
+          this.stallTimer = 0;
+          this.environment.addRipple(hover.item.x, hover.item.y, 34, '#ffd166');
+        }
+        return;
+      }
+
+      if (hover && hover.kind === 'gate' && !hover.item.open) {
+        this.audio.playDenied();
+        this.environment.addRipple(hover.item.x, hover.item.y, 40, '#ff3547');
+        this.environment.showToast('Power all Optical Seals to unlock the Ward Gate');
+        return;
+      }
+
+      if (hover && hover.kind === 'shutter' && !hover.item.open) {
+        this.audio.playDenied();
+        this.environment.showToast('Blast Shutter is sealed — toggle the connected Switch');
+        return;
+      }
+
+      // Floor click-to-move waypoint
+      this.moveTarget = { x: pt.x, y: pt.y, interact: null };
+      this.stallTimer = 0;
+      this.environment.addRipple(pt.x, pt.y, 26, '#ffd166');
+    }
+
+    onCanvasContextMenu(event) {
+      if (this.state !== GameState.RUNNING) return;
+      event.preventDefault();
+      const pt = this.getCanvasLogicalCoords(event.clientX, event.clientY);
+      if (!pt) return;
+
+      const hover = this.environment.detectHover(pt.x, pt.y);
+      if (hover && hover.kind === 'mirror') {
+        const dist = Math.hypot(this.player.x - hover.item.x, this.player.y - hover.item.y);
+        if (dist <= CONFIG.CLICK_INTERACT_RADIUS) {
+          this.environment.rotateMirror(hover.item, -1);
+          this.syncHud();
+        } else {
+          this.moveTarget = {
+            x: hover.item.x,
+            y: hover.item.y,
+            interact: { kind: 'mirror', item: hover.item, dir: -1 },
+          };
+          this.stallTimer = 0;
+        }
+      }
+    }
+
+    onCanvasWheel(event) {
+      if (this.state !== GameState.RUNNING) return;
+      const pt = this.getCanvasLogicalCoords(event.clientX, event.clientY);
+      if (!pt) return;
+
+      const hover = this.environment.detectHover(pt.x, pt.y);
+      if (hover && hover.kind === 'mirror') {
+        event.preventDefault();
+        const dist = Math.hypot(this.player.x - hover.item.x, this.player.y - hover.item.y);
+        if (dist <= CONFIG.CLICK_INTERACT_RADIUS) {
+          const dir = event.deltaY > 0 ? 1 : -1;
+          this.environment.rotateMirror(hover.item, dir);
+          this.syncHud();
+        } else {
+          this.audio.playDenied();
+          this.environment.showToast('Move closer to scroll-rotate this mirror');
+        }
       }
     }
 
@@ -2025,11 +2486,26 @@
         }
       }
 
-      if (this.state === GameState.RUNNING && (code === 'KeyE' || code === 'Space')) {
-        if (!event.repeat && this.environment.rotateNearestMirror(this.player)) {
-          this.syncHud();
+      if (this.state === GameState.RUNNING) {
+        if (code === 'KeyR' && !event.repeat) {
+          this.restartCurrentWard();
+          return;
         }
-        return;
+
+        if ((code === 'KeyE' || code === 'Space') && !event.repeat) {
+          const dir = event.shiftKey ? -1 : 1;
+          if (this.environment.interactNearest(this.player, dir)) {
+            this.syncHud();
+          }
+          return;
+        }
+
+        if (code === 'KeyQ' && !event.repeat) {
+          if (this.environment.interactNearest(this.player, -1)) {
+            this.syncHud();
+          }
+          return;
+        }
       }
 
       if (code === 'Enter' && this.menuView === MenuView.HOME) {
@@ -2098,26 +2574,87 @@
       if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) moveX -= 1;
       if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) moveX += 1;
 
-      if (moveX !== 0 && moveY !== 0) {
+      const usingKeyboard = moveX !== 0 || moveY !== 0;
+      if (usingKeyboard) {
+        this.moveTarget = null;
+      } else if (this.moveTarget) {
+        const dx = this.moveTarget.x - this.player.x;
+        const dy = this.moveTarget.y - this.player.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (this.moveTarget.interact && dist <= CONFIG.INTERACT_RADIUS - 8) {
+          const { kind, item, dir } = this.moveTarget.interact;
+          this.moveTarget = null;
+          if (kind === 'mirror') {
+            this.environment.rotateMirror(item, dir);
+          } else if (kind === 'valve') {
+            this.environment.toggleValve(item);
+          }
+          this.syncHud();
+        } else if (dist <= 8) {
+          this.moveTarget = null;
+        } else {
+          moveX = dx / dist;
+          moveY = dy / dist;
+        }
+      }
+
+      if (moveX !== 0 && moveY !== 0 && usingKeyboard) {
         const invSqrt2 = Math.SQRT1_2;
         moveX *= invSqrt2;
         moveY *= invSqrt2;
       }
 
-      this.player.vx = moveX * this.player.speed;
-      this.player.vy = moveY * this.player.speed;
+      // Smooth velocity acceleration & damping
+      if (moveX !== 0 || moveY !== 0) {
+        const targetVx = moveX * this.player.speed;
+        const targetVy = moveY * this.player.speed;
+        const blend = Math.min(1, dt * (CONFIG.PLAYER_ACCEL / this.player.speed));
+        this.player.vx += (targetVx - this.player.vx) * blend;
+        this.player.vy += (targetVy - this.player.vy) * blend;
+      } else {
+        const damping = Math.exp(-CONFIG.PLAYER_FRICTION * dt);
+        this.player.vx *= damping;
+        this.player.vy *= damping;
+        if (Math.hypot(this.player.vx, this.player.vy) < 4) {
+          this.player.vx = 0;
+          this.player.vy = 0;
+        }
+      }
+
+      const prevX = this.player.x;
+      const prevY = this.player.y;
 
       this.player.x += this.player.vx * dt;
       this.player.y += this.player.vy * dt;
 
       this.environment.resolvePlayerCollisions(this.player);
+
+      // Cancel mouse waypoint if blocked against a wall
+      if (this.moveTarget) {
+        const moved = Math.hypot(this.player.x - prevX, this.player.y - prevY);
+        if (moved < 0.25) {
+          this.stallTimer += dt;
+          if (this.stallTimer > 0.35) {
+            this.moveTarget = null;
+            this.stallTimer = 0;
+          }
+        } else {
+          this.stallTimer = 0;
+        }
+      }
+
+      if (this.mouse.active) {
+        this.mouse.hovered = this.environment.detectHover(this.mouse.x, this.mouse.y);
+      }
+
       this.environment.update(dt, this.player);
       this.syncHud();
 
       if (this.environment.isPlayerAtOpenGate(this.player)) {
         const timeBonus = Math.max(100, Math.round(500 - this.elapsedTime * 8));
         this.score += 500 * this.ward + timeBonus;
-        this.audio.playChime(740, 0.25, 0.08);
+        this.audio.playGateUnsealed();
         this.setState(GameState.WARD_CLEARED);
       }
     }
@@ -2132,7 +2669,13 @@
       this.foundry.render(ctx, this.menuTime, isPlaying);
 
       if (isPlaying) {
-        this.environment.render(ctx, this.menuTime, this.player);
+        this.environment.render(
+          ctx,
+          this.menuTime,
+          this.player,
+          this.mouse.hovered,
+          this.moveTarget
+        );
         this.renderPlayer(ctx);
       }
 
@@ -2143,7 +2686,8 @@
 
     renderPlayer(ctx) {
       const { x, y, radius } = this.player;
-      const pulse = 1 + Math.sin(this.elapsedTime * 4) * 0.08;
+      const speedRatio = Math.min(1, Math.hypot(this.player.vx, this.player.vy) / this.player.speed);
+      const pulse = 1 + Math.sin(this.elapsedTime * 4) * 0.08 + speedRatio * 0.08;
 
       ctx.save();
       ctx.beginPath();
