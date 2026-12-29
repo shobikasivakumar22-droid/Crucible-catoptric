@@ -42,16 +42,18 @@
 
   const BEAM_COLORS = Object.freeze({
     solar: {
-      core: '#fff7d6',
-      mid: '#ffb347',
-      outer: 'rgba(255, 107, 26, 0.45)',
-      spark: '#ffd166',
+      core: '#fffbe6',
+      mid: '#ffd166',
+      outer: 'rgba(255, 162, 42, 0.5)',
+      haze: 'rgba(255, 196, 64, 0.16)',
+      spark: '#ffe484',
       label: 'SOLAR',
     },
     aether: {
       core: '#e6fbff',
       mid: '#38bdf8',
       outer: 'rgba(37, 99, 235, 0.48)',
+      haze: 'rgba(56, 189, 248, 0.14)',
       spark: '#7be3ff',
       label: 'AETHER',
     },
@@ -885,11 +887,17 @@
       this.receptors = [];
       this.gate = { x: 820, y: 135, radius: 24, open: false, openProgress: 0 };
       this.beams = [];
+      this.beamMotes = [];
       this.focalHits = [];
       this.ripples = [];
       this.floatingLabels = [];
+      this.reducedMotion = false;
       this.toastMessage = '';
       this.toastTimer = 0;
+    }
+
+    setReducedMotion(enabled) {
+      this.reducedMotion = Boolean(enabled);
     }
 
     loadWard(wardNumber) {
@@ -940,6 +948,7 @@
         chargeProgress: 0,
       }));
       this.gate = { ...bp.gate, open: false, openProgress: 0 };
+      this.beamMotes = [];
       this.ripples = [];
       this.floatingLabels = [];
       this.toastMessage = `${bp.name}: Align mirrors & parabolic dishes to power all seals`;
@@ -1171,6 +1180,54 @@
         if (lbl.life >= lbl.maxLife) {
           this.floatingLabels.splice(i, 1);
         }
+      }
+
+      this.updateBeamMotes(dt);
+    }
+
+    updateBeamMotes(dt) {
+      const motionScale = this.reducedMotion ? 0.35 : 1;
+
+      for (let i = this.beamMotes.length - 1; i >= 0; i -= 1) {
+        const m = this.beamMotes[i];
+        m.life += dt * motionScale;
+        m.x += m.vx * dt * motionScale;
+        m.y += m.vy * dt * motionScale;
+        if (m.life >= m.maxLife) {
+          this.beamMotes.splice(i, 1);
+        }
+      }
+
+      const targetMotes = this.reducedMotion ? 16 : 36;
+      if (this.beams.length === 0) return;
+
+      while (this.beamMotes.length < targetMotes) {
+        const beam = this.beams[Math.floor(Math.random() * this.beams.length)];
+        if (!beam.segments || beam.segments.length === 0) break;
+        const seg = beam.segments[Math.floor(Math.random() * beam.segments.length)];
+        const dx = seg.x2 - seg.x1;
+        const dy = seg.y2 - seg.y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 12) break;
+
+        const t = Math.random();
+        const ux = dx / len;
+        const uy = dy / len;
+        const perpX = -uy;
+        const perpY = ux;
+        const jitter = (Math.random() - 0.5) * 8;
+        const speed = 42 + Math.random() * 58;
+
+        this.beamMotes.push({
+          x: seg.x1 + dx * t + perpX * jitter,
+          y: seg.y1 + dy * t + perpY * jitter,
+          vx: ux * speed + (Math.random() - 0.5) * 10,
+          vy: uy * speed + (Math.random() - 0.5) * 10,
+          size: 1.4 + Math.random() * 1.8,
+          life: 0,
+          maxLife: 0.45 + Math.random() * 0.55,
+          type: beam.type,
+        });
       }
     }
 
@@ -2060,16 +2117,37 @@
     renderBeams(ctx, time) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
+      const motionSpeed = this.reducedMotion ? 0.35 : 1;
 
       for (let i = 0; i < this.beams.length; i += 1) {
         const beam = this.beams[i];
         const pal = BEAM_COLORS[beam.type] || BEAM_COLORS.solar;
-        const flicker = 0.85 + Math.sin(time * 18 + i) * 0.15;
-        const widthScale = beam.isSubRay ? 0.65 : 1;
+        const flicker = this.reducedMotion ? 0.95 : 0.88 + Math.sin(time * 16 + i) * 0.12;
+        const widthScale = beam.isSubRay ? 0.62 : 1;
 
         for (let s = 0; s < beam.segments.length; s += 1) {
           const seg = beam.segments[s];
+          const dx = seg.x2 - seg.x1;
+          const dy = seg.y2 - seg.y1;
+          const len = Math.hypot(dx, dy);
+          if (len < 1) continue;
 
+          const ux = dx / len;
+          const uy = dy / len;
+          const angle = Math.atan2(dy, dx);
+
+          // 1. Wide volumetric atmospheric sunlight haze on primary beams
+          if (!beam.isSubRay) {
+            ctx.strokeStyle = pal.haze;
+            ctx.lineWidth = 22 * flicker;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(seg.x1, seg.y1);
+            ctx.lineTo(seg.x2, seg.y2);
+            ctx.stroke();
+          }
+
+          // 2. Outer warm/cool bloom
           ctx.strokeStyle = pal.outer;
           ctx.lineWidth = 10 * flicker * widthScale;
           ctx.lineCap = 'round';
@@ -2078,13 +2156,15 @@
           ctx.lineTo(seg.x2, seg.y2);
           ctx.stroke();
 
+          // 3. Radiant mid beam
           ctx.strokeStyle = pal.mid;
-          ctx.lineWidth = 4 * widthScale;
+          ctx.lineWidth = 4.2 * widthScale;
           ctx.beginPath();
           ctx.moveTo(seg.x1, seg.y1);
           ctx.lineTo(seg.x2, seg.y2);
           ctx.stroke();
 
+          // 4. White-gold core
           ctx.strokeStyle = pal.core;
           ctx.lineWidth = 1.8 * widthScale;
           ctx.beginPath();
@@ -2092,11 +2172,135 @@
           ctx.lineTo(seg.x2, seg.y2);
           ctx.stroke();
 
-          ctx.fillStyle = pal.spark;
+          // 5. Shimmering animated energy stream along the beam
+          ctx.save();
+          ctx.strokeStyle = '#ffffff';
+          ctx.globalAlpha = 0.42 * widthScale;
+          ctx.lineWidth = 2.2 * widthScale;
+          ctx.setLineDash([12, 22]);
+          ctx.lineDashOffset = -time * 110 * motionSpeed;
           ctx.beginPath();
-          ctx.arc(seg.x2, seg.y2, 4.5 * flicker * widthScale, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.moveTo(seg.x1, seg.y1);
+          ctx.lineTo(seg.x2, seg.y2);
+          ctx.stroke();
+          ctx.restore();
+
+          // 6. Traveling glowing light-trail photon packets
+          if (len > 36) {
+            const pulseCount = Math.max(1, Math.min(3, Math.floor(len / 130) + 1));
+            for (let p = 0; p < pulseCount; p += 1) {
+              const frac = ((time * 0.65 * motionSpeed + p / pulseCount + s * 0.19) % 1 + 1) % 1;
+              const px = seg.x1 + dx * frac;
+              const py = seg.y1 + dy * frac;
+              const trailLen = Math.min(26, frac * len);
+
+              const trailGrad = ctx.createLinearGradient(
+                px - ux * trailLen,
+                py - uy * trailLen,
+                px,
+                py
+              );
+              trailGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+              trailGrad.addColorStop(1, pal.core);
+
+              ctx.strokeStyle = trailGrad;
+              ctx.lineWidth = 3.6 * widthScale;
+              ctx.beginPath();
+              ctx.moveTo(px - ux * trailLen, py - uy * trailLen);
+              ctx.lineTo(px, py);
+              ctx.stroke();
+
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.arc(px, py, 2.4 * widthScale, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          // 7. Visual light-direction chevrons along primary beams
+          if (!beam.isSubRay && len > 40) {
+            const spacing = 76;
+            const count = Math.ceil(len / spacing);
+            const drift = (time * 32 * motionSpeed) % spacing;
+
+            for (let c = 0; c < count; c += 1) {
+              const distAlong = drift + c * spacing;
+              if (distAlong < 18 || distAlong > len - 18) continue;
+
+              const cx = seg.x1 + ux * distAlong;
+              const cy = seg.y1 + uy * distAlong;
+              const edgeFade = Math.min(1, (distAlong - 14) / 16, (len - 14 - distAlong) / 16);
+              const chevronAlpha = edgeFade * (0.7 + Math.sin(time * 6 + c) * 0.2);
+
+              ctx.save();
+              ctx.translate(cx, cy);
+              ctx.rotate(angle);
+              ctx.strokeStyle = pal.core;
+              ctx.globalAlpha = chevronAlpha;
+              ctx.lineWidth = 1.8;
+              ctx.lineJoin = 'round';
+              ctx.beginPath();
+              ctx.moveTo(-5, -5);
+              ctx.lineTo(3, 0);
+              ctx.lineTo(-5, 5);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+
+          // 8. Reflection starbursts & impact glow effects
+          if (seg.hitKind === 'mirror' || seg.hitKind === 'parabolic') {
+            const starSize = (seg.hitKind === 'parabolic' ? 12 : 10) * flicker * widthScale;
+            ctx.save();
+            ctx.translate(seg.x2, seg.y2);
+            ctx.rotate(time * 0.9 * motionSpeed + s);
+
+            ctx.fillStyle = pal.outer;
+            ctx.beginPath();
+            ctx.arc(0, 0, starSize * 0.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.6 * widthScale;
+            ctx.beginPath();
+            ctx.moveTo(-starSize, 0);
+            ctx.lineTo(starSize, 0);
+            ctx.moveTo(0, -starSize);
+            ctx.lineTo(0, starSize);
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            ctx.fillStyle = pal.spark;
+            ctx.beginPath();
+            ctx.arc(seg.x2, seg.y2, 5 * flicker * widthScale, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
+      }
+
+      // 9. Drifting sunbeam dust motes with glowing trails
+      for (let i = 0; i < this.beamMotes.length; i += 1) {
+        const m = this.beamMotes[i];
+        const pal = BEAM_COLORS[m.type] || BEAM_COLORS.solar;
+        const progress = m.life / m.maxLife;
+        const alpha = Math.sin(progress * Math.PI) * 0.85;
+        if (alpha <= 0.02) continue;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = pal.spark;
+        ctx.lineWidth = m.size;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(m.x - m.vx * 0.07, m.y - m.vy * 0.07);
+        ctx.lineTo(m.x, m.y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.size * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
       ctx.restore();
@@ -2813,6 +3017,7 @@
       this.audio.enabled = this.settings.audio;
       this.foundry.setIntensity(this.settings.intensity);
       this.foundry.setReducedMotion(this.settings.reducedMotion);
+      this.environment.setReducedMotion(this.settings.reducedMotion);
       document.body.classList.toggle('reduced-motion', this.settings.reducedMotion);
 
       this.dom.intensityBtns.forEach((btn) => {
