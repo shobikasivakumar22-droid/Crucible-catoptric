@@ -80,6 +80,10 @@
         { x: 230, y: 200, w: 140, h: 44, style: 'boiler' },
         { x: 580, y: 120, w: 36, h: 185, style: 'pillar' },
       ],
+      slagCrusts: [
+        { id: 'slag1', x: 130, y: 270, w: 66, h: 48, meltable: false },
+        { id: 'slag2', x: 558, y: 374, w: 30, h: 52, meltable: true },
+      ],
       shutters: [
         { id: 's1', x: 650, y: 355, w: 24, h: 90, open: false },
       ],
@@ -123,6 +127,10 @@
       walls: [
         { x: 165, y: 195, w: 38, h: 170, style: 'pillar' },
         { x: 615, y: 140, w: 38, h: 145, style: 'boiler' },
+      ],
+      slagCrusts: [
+        { id: 'slag1', x: 380, y: 355, w: 62, h: 56, meltable: false },
+        { id: 'slag2', x: 265, y: 128, w: 68, h: 38, meltable: false },
       ],
       shutters: [
         { id: 's1', x: 685, y: 345, w: 24, h: 90, open: false },
@@ -169,6 +177,10 @@
       walls: [
         { x: 190, y: 165, w: 120, h: 34, style: 'boiler' },
         { x: 465, y: 240, w: 34, h: 110, style: 'pillar' },
+      ],
+      slagCrusts: [
+        { id: 'slag1', x: 650, y: 185, w: 66, h: 46, meltable: false },
+        { id: 'slag2', x: 585, y: 394, w: 32, h: 52, meltable: true },
       ],
       shutters: [
         { id: 's1', x: 695, y: 68, w: 24, h: 86, open: false },
@@ -219,6 +231,10 @@
       walls: [
         { x: 225, y: 160, w: 90, h: 36, style: 'boiler' },
         { x: 645, y: 344, w: 90, h: 36, style: 'boiler' },
+      ],
+      slagCrusts: [
+        { id: 'slag1', x: 440, y: 344, w: 80, h: 36, meltable: false },
+        { id: 'slag2', x: 540, y: 74, w: 30, h: 52, meltable: true },
       ],
       shutters: [
         { id: 's1', x: 705, y: 58, w: 24, h: 86, open: false },
@@ -341,6 +357,11 @@
 
     playDenied() {
       this.playChime(190, 0.08, 0.04, 'square');
+    }
+
+    playSlagMelted() {
+      this.playChime(320, 0.16, 0.06, 'sawtooth');
+      this.playChime(640, 0.22, 0.05, 'triangle');
     }
   }
 
@@ -879,6 +900,7 @@
       this.blueprint = null;
       this.platforms = [];
       this.walls = [];
+      this.slagCrusts = [];
       this.shutters = [];
       this.valves = [];
       this.furnaces = [];
@@ -905,6 +927,13 @@
       this.blueprint = bp;
       this.platforms = bp.platforms.map((p) => ({ ...p }));
       this.walls = bp.walls.map((w) => ({ ...w }));
+      this.slagCrusts = (bp.slagCrusts || []).map((c) => ({
+        ...c,
+        isSlag: true,
+        meltProgress: 0,
+        melted: false,
+        beingHeated: false,
+      }));
       this.shutters = bp.shutters.map((s) => ({
         ...s,
         slideProgress: s.open ? 1 : 0,
@@ -978,6 +1007,11 @@
 
     getSolidColliders() {
       const solids = [...this.walls];
+      for (let i = 0; i < this.slagCrusts.length; i += 1) {
+        if (!this.slagCrusts[i].melted) {
+          solids.push(this.slagCrusts[i]);
+        }
+      }
       for (let i = 0; i < this.shutters.length; i += 1) {
         if (!this.shutters[i].open) {
           solids.push(this.shutters[i]);
@@ -1158,6 +1192,34 @@
         } else if (valve.active) {
           valve.spinAngle += dt * 1.8;
         }
+      }
+
+      // Update cooling slag crusts (meltable crusts liquefy under focused sunlight)
+      let slagMeltedNow = false;
+      for (let i = 0; i < this.slagCrusts.length; i += 1) {
+        const c = this.slagCrusts[i];
+        if (c.melted || !c.meltable) continue;
+
+        if (c.beingHeated) {
+          c.meltProgress = Math.min(1, c.meltProgress + dt * 0.85);
+          if (c.meltProgress >= 1) {
+            c.melted = true;
+            c.beingHeated = false;
+            slagMeltedNow = true;
+            const cx = c.x + c.w / 2;
+            const cy = c.y + c.h / 2;
+            this.audio.playSlagMelted();
+            this.addRipple(cx, cy, 56, '#ff9c47');
+            this.addFloatingLabel(cx, cy - 10, 'SLAG MELTED!', '#ffd166');
+            this.showToast('Cooling Slag Crust melted by sunlight!');
+          }
+        } else if (c.meltProgress > 0) {
+          c.meltProgress = Math.max(0, c.meltProgress - dt * 0.35);
+        }
+      }
+
+      if (slagMeltedNow) {
+        this.recomputeBeams();
       }
 
       // Smoothly charge/discharge optical receivers & unlock Ward Gate when all hit 100%
@@ -1368,6 +1430,13 @@
         }
       }
 
+      for (let i = 0; i < this.slagCrusts.length; i += 1) {
+        const c = this.slagCrusts[i];
+        if (!c.melted && mx >= c.x - 4 && mx <= c.x + c.w + 4 && my >= c.y - 4 && my <= c.y + c.h + 4) {
+          return { kind: 'slag', item: c };
+        }
+      }
+
       for (let i = 0; i < this.furnaces.length; i += 1) {
         const f = this.furnaces[i];
         if (Math.hypot(mx - f.x, my - f.y) <= f.radius + 6) {
@@ -1548,6 +1617,10 @@
         this.parabolics[i].litBySunlight = false;
       }
 
+      for (let i = 0; i < this.slagCrusts.length; i += 1) {
+        this.slagCrusts[i].beingHeated = false;
+      }
+
       this.beams = [];
       this.focalHits = [];
       const solids = this.getSolidColliders();
@@ -1613,7 +1686,7 @@
           const t = this.intersectRayRect(originX, originY, dirX, dirY, solids[i]);
           if (t !== null && t < closestT) {
             closestT = t;
-            hitKind = 'wall';
+            hitKind = solids[i].isSlag ? 'slag' : 'wall';
             hitObj = solids[i];
           }
         }
@@ -1661,6 +1734,13 @@
         }
 
         segments.push({ x1: originX, y1: originY, x2: endX, y2: endY, hitKind });
+
+        if (hitKind === 'slag') {
+          if (hitObj.meltable && beamType === 'solar') {
+            hitObj.beingHeated = true;
+          }
+          break;
+        }
 
         if (hitKind === 'receptor') {
           if (hitObj.type === beamType || hitObj.type === 'any') {
@@ -1865,6 +1945,7 @@
       this.renderValves(ctx, time, hoverTarget);
       this.renderGate(ctx, time, hoverTarget);
       this.renderWalls(ctx);
+      this.renderSlagCrusts(ctx, time);
       this.renderShutters(ctx, time);
       this.renderBeams(ctx, time);
       this.renderFocalFlares(ctx, time);
@@ -2052,6 +2133,71 @@
         if (w.style === 'boiler') {
           ctx.fillStyle = 'rgba(255, 88, 36, 0.72)';
           ctx.fillRect(w.x + 8, w.y + w.h * 0.5 - 3, Math.max(8, w.w - 16), 6);
+        }
+      }
+      ctx.restore();
+    }
+
+    renderSlagCrusts(ctx, time) {
+      ctx.save();
+      for (let i = 0; i < this.slagCrusts.length; i += 1) {
+        const c = this.slagCrusts[i];
+        if (c.melted) {
+          // Faint cooled slag residue stain on floor
+          ctx.strokeStyle = 'rgba(255, 123, 28, 0.2)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.strokeRect(c.x + 2, c.y + 2, c.w - 4, c.h - 4);
+          ctx.setLineDash([]);
+          continue;
+        }
+
+        const heat = c.meltProgress || 0;
+        const pulse = 0.72 + Math.sin(time * (c.beingHeated ? 12 : 3.5) + i) * 0.22;
+
+        // Craggy obsidian-slag crust body
+        ctx.fillStyle = c.meltable ? '#241315' : '#18141a';
+        ctx.beginPath();
+        ctx.moveTo(c.x + 4, c.y);
+        ctx.lineTo(c.x + c.w - 5, c.y + 2);
+        ctx.lineTo(c.x + c.w, c.y + c.h * 0.45);
+        ctx.lineTo(c.x + c.w - 3, c.y + c.h);
+        ctx.lineTo(c.x + 6, c.y + c.h - 2);
+        ctx.lineTo(c.x, c.y + c.h * 0.52);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crust rim glow (brightens white-orange as sunlight heats it)
+        ctx.strokeStyle = c.meltable
+          ? heat > 0.1
+            ? `rgba(255, 224, 140, ${0.7 + heat * 0.3})`
+            : `rgba(255, 123, 28, ${0.75 * pulse})`
+          : `rgba(200, 50, 20, ${0.65 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Internal molten magma fissures
+        ctx.strokeStyle = c.meltable
+          ? `rgba(255, ${Math.round(115 + heat * 135)}, ${Math.round(32 + heat * 180)}, ${0.65 + heat * 0.35})`
+          : `rgba(255, 68, 30, ${0.5 * pulse})`;
+        ctx.lineWidth = c.meltable ? 1.8 + heat * 1.4 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(c.x + 6, c.y + c.h * 0.25);
+        ctx.lineTo(c.x + c.w * 0.48, c.y + c.h * 0.52);
+        ctx.lineTo(c.x + c.w - 6, c.y + c.h * 0.32);
+        ctx.moveTo(c.x + c.w * 0.48, c.y + c.h * 0.52);
+        ctx.lineTo(c.x + c.w * 0.6, c.y + c.h * 0.84);
+        ctx.stroke();
+
+        // Heating progress bar when meltable slag crust is actively receiving sunlight
+        if (c.meltable && heat > 0.02) {
+          const barW = Math.max(36, c.w);
+          const bx = c.x + c.w / 2 - barW / 2;
+          const by = c.y - 12;
+          ctx.fillStyle = 'rgba(10, 8, 12, 0.88)';
+          ctx.fillRect(bx, by, barW, 5);
+          ctx.fillStyle = '#ffd166';
+          ctx.fillRect(bx, by, barW * heat, 5);
         }
       }
       ctx.restore();
@@ -2821,6 +2967,18 @@
         cx = item.x + item.w / 2;
         cy = item.y + item.h / 2;
         label = item.open ? 'Blast Shutter • Open' : 'Blast Shutter • Controlled by Switch';
+      } else if (kind === 'slag') {
+        cx = item.x + item.w / 2;
+        cy = item.y + item.h / 2;
+        if (item.meltable) {
+          const pct = Math.round((item.meltProgress || 0) * 100);
+          label =
+            pct > 0
+              ? `Cooling Slag Crust (Melting ${pct}%) • Keep sunlight focused`
+              : 'Cooling Slag Crust • Focus golden sunlight to melt';
+        } else {
+          label = 'Hardened Slag Crust • Blocks sunlight and movement';
+        }
       } else if (kind === 'receptor') {
         const pal = BEAM_COLORS[item.type] || BEAM_COLORS.solar;
         const pct = Math.round(item.chargeProgress * 100);
@@ -3526,6 +3684,19 @@
       if (hover && hover.kind === 'shutter' && !hover.item.open) {
         this.audio.playDenied();
         this.environment.showToast('Blast Shutter is sealed — toggle the connected Switch');
+        return;
+      }
+
+      if (hover && hover.kind === 'slag') {
+        this.audio.playDenied();
+        const cx = hover.item.x + hover.item.w / 2;
+        const cy = hover.item.y + hover.item.h / 2;
+        this.environment.addRipple(cx, cy, 42, hover.item.meltable ? '#ff9c47' : '#ff3547');
+        this.environment.showToast(
+          hover.item.meltable
+            ? 'Cooling Slag Crust — focus golden sunlight onto it to melt'
+            : 'Hardened Slag Crust — blocks light and movement'
+        );
         return;
       }
 
