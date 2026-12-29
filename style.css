@@ -129,18 +129,38 @@ body {
 /* HUD */
 .hud {
   display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-lg);
+}
+
+.hud-primary {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem 1rem;
-  padding: 0.58rem 0.95rem;
-  border-radius: var(--radius-lg);
+  gap: 0.5rem 0.85rem;
 }
 
 .hud-brand {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
+}
+
+.hud-title-group {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.hud-ward-name {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--blue-arc);
 }
 
 .brand-mark {
@@ -223,6 +243,172 @@ body {
 .stat-pill--red .stat-value {
   color: #ff6b78;
   text-shadow: 0 0 8px rgba(255, 53, 71, 0.45);
+}
+
+.stat-pill--cyan .stat-value {
+  color: #7be3ff;
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+}
+
+.stat-pill--progress .stat-value {
+  color: #ffd166;
+}
+
+.hud-mini-track {
+  width: 36px;
+  height: 5px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(212, 150, 58, 0.25);
+}
+
+.hud-mini-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff8c38, #ffd166, #5eead4);
+  transition: width 0.2s ease;
+}
+
+/* HUD Objective & Receiver Subbar */
+.hud-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.9rem;
+  padding-top: 0.38rem;
+  border-top: 1px solid rgba(212, 150, 58, 0.22);
+}
+
+.hud-objective-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.hud-sub-label {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.14rem 0.42rem;
+  border-radius: 4px;
+  color: #ffd166;
+  background: rgba(255, 179, 71, 0.12);
+  border: 1px solid rgba(255, 193, 94, 0.35);
+}
+
+.hud-objective-wrap.is-gate-open .hud-sub-label {
+  color: #5eead4;
+  background: rgba(94, 234, 212, 0.14);
+  border-color: rgba(94, 234, 212, 0.5);
+}
+
+.hud-objective-text {
+  font-size: 0.74rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-objective-wrap.is-gate-open .hud-objective-text {
+  color: #5eead4;
+  font-weight: 600;
+}
+
+.hud-receivers {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+}
+
+.hud-rcp {
+  display: flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.18rem 0.48rem;
+  border-radius: 6px;
+  background: rgba(16, 14, 22, 0.9);
+  border: 1px solid rgba(212, 150, 58, 0.28);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: var(--text-muted);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+
+.hud-rcp__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 193, 94, 0.45);
+}
+
+.hud-rcp--aether .hud-rcp__dot {
+  background: rgba(56, 189, 248, 0.5);
+}
+
+.hud-rcp.is-charging {
+  border-color: rgba(255, 209, 102, 0.72);
+  color: #fff3c4;
+}
+
+.hud-rcp.is-charging .hud-rcp__dot {
+  background: #ffd166;
+  box-shadow: 0 0 8px #ffd166;
+}
+
+.hud-rcp--aether.is-charging {
+  border-color: rgba(56, 189, 248, 0.8);
+}
+
+.hud-rcp--aether.is-charging .hud-rcp__dot {
+  background: #7be3ff;
+  box-shadow: 0 0 8px #38bdf8;
+}
+
+.hud-rcp.is-active {
+  border-color: rgba(94, 234, 212, 0.78);
+  color: #5eead4;
+  background: rgba(14, 42, 38, 0.85);
+  box-shadow: 0 0 10px rgba(94, 234, 212, 0.25);
+}
+
+.hud-rcp.is-active .hud-rcp__dot {
+  background: #5eead4;
+  box-shadow: 0 0 8px #5eead4;
+}
+
+.hud-rcp__bar {
+  width: 24px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.hud-rcp__fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: #ffd166;
+  transition: width 0.14s linear;
+}
+
+.hud-rcp--aether .hud-rcp__fill {
+  background: #38bdf8;
+}
+
+.hud-rcp.is-active .hud-rcp__fill {
+  background: #5eead4;
 }
 
 .stat-label {

@@ -2115,6 +2115,64 @@
       return { powered, total: this.receptors.length };
     }
 
+    getPuzzleProgress() {
+      if (this.gate.open) return 100;
+      const scores = [];
+      for (let i = 0; i < this.receptors.length; i += 1) {
+        scores.push(this.receptors[i].chargeProgress || 0);
+      }
+      for (let i = 0; i < this.slagCrusts.length; i += 1) {
+        const s = this.slagCrusts[i];
+        if (s.meltable) {
+          scores.push(s.melted ? 1 : s.meltProgress || 0);
+        }
+      }
+      for (let i = 0; i < this.shutters.length; i += 1) {
+        scores.push(this.shutters[i].open ? 1 : 0);
+      }
+      if (scores.length === 0) return 0;
+      const avg = scores.reduce((sum, val) => sum + val, 0) / scores.length;
+      return Math.min(99, Math.round(avg * 100));
+    }
+
+    getActiveObjective() {
+      if (this.gate.open) {
+        return { text: 'All seals powered! Enter the unsealed Ward Gate.', gateOpen: true };
+      }
+
+      const tutorial = this.getTutorialStep();
+      if (tutorial) {
+        return { text: tutorial.text.replace(/^STEP \d+\/\d+ · /, ''), gateOpen: false };
+      }
+
+      const unmeltedSlag = this.slagCrusts.filter((s) => s.meltable && !s.melted).length;
+      const closedShutters = this.shutters.filter((s) => !s.open).length;
+      const seals = this.getSealProgress();
+
+      if (unmeltedSlag > 0 && closedShutters > 0) {
+        return {
+          text: `Melt ${unmeltedSlag} slag crust${unmeltedSlag > 1 ? 's' : ''}, open ${closedShutters} shutter${closedShutters > 1 ? 's' : ''} & power ${seals.total} receivers.`,
+          gateOpen: false,
+        };
+      }
+      if (unmeltedSlag > 0) {
+        return {
+          text: `Focus sunlight onto ${unmeltedSlag} cooling slag crust${unmeltedSlag > 1 ? 's' : ''} & power ${seals.total} receivers.`,
+          gateOpen: false,
+        };
+      }
+      if (closedShutters > 0) {
+        return {
+          text: `Open ${closedShutters} blast shutter${closedShutters > 1 ? 's' : ''} via valve switches & power ${seals.total} receivers.`,
+          gateOpen: false,
+        };
+      }
+      return {
+        text: `Align mirrors & parabolic dishes to charge all ${seals.total} optical receivers (${seals.powered}/${seals.total}).`,
+        gateOpen: false,
+      };
+    }
+
     render(ctx, time, player, hoverTarget, moveTarget, grabbedParabolic) {
       this.renderHallFloor(ctx);
       this.renderCrucibleCoreBackdrop(ctx, time);
@@ -3563,6 +3621,7 @@
       this.stallTimer = 0;
 
       this.dom = {};
+      this.hudReceiverNodes = [];
       this.ctx = null;
 
       this.audio = new ForgeAudio();
@@ -3628,9 +3687,16 @@
         canvas,
         hudState: document.getElementById('hud-state'),
         hudWard: document.getElementById('hud-ward'),
+        hudWardName: document.getElementById('hud-ward-name'),
+        hudTimer: document.getElementById('hud-timer'),
+        hudProgress: document.getElementById('hud-progress'),
+        hudProgressFill: document.getElementById('hud-progress-fill'),
         hudSeals: document.getElementById('hud-seals'),
         hudSealsPill: document.getElementById('hud-seals').closest('.stat-pill'),
         hudScore: document.getElementById('hud-score'),
+        hudObjectiveWrap: document.querySelector('.hud-objective-wrap'),
+        hudObjective: document.getElementById('hud-objective'),
+        hudReceivers: document.getElementById('hud-receivers'),
         btnPause: document.getElementById('btn-pause'),
         btnRestartWard: document.getElementById('btn-restart-ward'),
         btnReset: document.getElementById('btn-reset'),
@@ -4045,7 +4111,51 @@
       this.player.x = spawn.x;
       this.player.y = spawn.y;
       this.keys.clear();
+      this.rebuildHudReceivers();
       this.syncHud();
+    }
+
+    rebuildHudReceivers() {
+      if (!this.dom.hudReceivers) return;
+      this.dom.hudReceivers.innerHTML = '';
+      this.hudReceiverNodes = [];
+
+      const receptors = this.environment.receptors || [];
+      for (let i = 0; i < receptors.length; i += 1) {
+        const r = receptors[i];
+        const chip = document.createElement('div');
+        chip.className = `hud-rcp hud-rcp--${r.type === 'aether' ? 'aether' : 'solar'}`;
+
+        const dot = document.createElement('span');
+        dot.className = 'hud-rcp__dot';
+
+        const label = document.createElement('span');
+        label.textContent = `R${i + 1}`;
+
+        const bar = document.createElement('span');
+        bar.className = 'hud-rcp__bar';
+        const fill = document.createElement('span');
+        fill.className = 'hud-rcp__fill';
+        bar.appendChild(fill);
+
+        const status = document.createElement('span');
+        status.textContent = 'IDLE';
+
+        chip.appendChild(dot);
+        chip.appendChild(label);
+        chip.appendChild(bar);
+        chip.appendChild(status);
+        this.dom.hudReceivers.appendChild(chip);
+
+        this.hudReceiverNodes.push({ chip, fill, status });
+      }
+    }
+
+    formatTimer(seconds) {
+      const total = Math.max(0, Math.floor(seconds));
+      const mins = Math.floor(total / 60);
+      const secs = total % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
     }
 
     start() {
@@ -4104,8 +4214,23 @@
 
     syncHud() {
       const seals = this.environment.getSealProgress();
+      const progressPct = this.environment.getPuzzleProgress();
+      const roman = ['I', 'II', 'III', 'IV', 'V'][this.ward - 1] || String(this.ward);
+
       this.dom.hudState.textContent = this.state;
-      this.dom.hudWard.textContent = String(this.ward);
+      this.dom.hudWard.textContent = `${roman}/${WARD_BLUEPRINTS.length}`;
+      if (this.dom.hudWardName) {
+        this.dom.hudWardName.textContent = `Ward ${roman} • ${this.wardName}`;
+      }
+      if (this.dom.hudTimer) {
+        this.dom.hudTimer.textContent = this.formatTimer(this.elapsedTime);
+      }
+      if (this.dom.hudProgress) {
+        this.dom.hudProgress.textContent = `${progressPct}%`;
+      }
+      if (this.dom.hudProgressFill) {
+        this.dom.hudProgressFill.style.width = `${progressPct}%`;
+      }
       this.dom.hudSeals.textContent = `${seals.powered}/${seals.total}`;
       if (this.dom.hudSealsPill) {
         this.dom.hudSealsPill.classList.toggle(
@@ -4114,6 +4239,38 @@
         );
       }
       this.dom.hudScore.textContent = String(this.score);
+
+      if (this.dom.hudObjective && this.dom.hudObjectiveWrap) {
+        if (this.state === GameState.READY || this.state === GameState.BOOT) {
+          this.dom.hudObjective.textContent = `Ready in Ward ${roman} (${this.wardName}) — Press Start Game to begin.`;
+          this.dom.hudObjectiveWrap.classList.remove('is-gate-open');
+        } else if (this.state === GameState.PAUSED) {
+          this.dom.hudObjective.textContent = 'Ward simulation paused — Resume or Restart to continue.';
+          this.dom.hudObjectiveWrap.classList.remove('is-gate-open');
+        } else if (this.state === GameState.WARD_CLEARED) {
+          this.dom.hudObjective.textContent = `Ward ${roman} sealed in ${this.formatTimer(this.elapsedTime)}!`;
+          this.dom.hudObjectiveWrap.classList.add('is-gate-open');
+        } else {
+          const obj = this.environment.getActiveObjective();
+          this.dom.hudObjective.textContent = obj.text;
+          this.dom.hudObjectiveWrap.classList.toggle('is-gate-open', obj.gateOpen);
+        }
+      }
+
+      const receptors = this.environment.receptors || [];
+      if (this.hudReceiverNodes.length !== receptors.length) {
+        this.rebuildHudReceivers();
+      }
+      for (let i = 0; i < receptors.length; i += 1) {
+        const r = receptors[i];
+        const node = this.hudReceiverNodes[i];
+        if (!node) continue;
+        const pct = Math.round((r.chargeProgress || 0) * 100);
+        node.chip.classList.toggle('is-active', Boolean(r.powered));
+        node.chip.classList.toggle('is-charging', !r.powered && (r.aligned || pct > 0));
+        node.fill.style.width = `${pct}%`;
+        node.status.textContent = r.powered ? 'SEALED' : r.aligned ? `${pct}%` : r.hitCount > 0 ? `${r.hitCount}/${r.requiredRays}` : 'IDLE';
+      }
 
       const isActive = this.state === GameState.RUNNING || this.state === GameState.PAUSED;
       this.dom.btnPause.disabled = !isActive;
