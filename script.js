@@ -83,6 +83,7 @@
       ],
       valves: [
         { id: 'v1', x: 260, y: 400, radius: 20, targetShutter: 's1', active: false, color: 'solar' },
+        { id: 'sw_m1', x: 400, y: 150, radius: 19, targetMirrors: ['m1'], active: false, color: 'solar' },
       ],
       furnaces: [
         { id: 'f1', x: 96, y: 120, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
@@ -126,13 +127,15 @@
       ],
       valves: [
         { id: 'v1', x: 325, y: 265, radius: 20, targetShutter: 's1', active: false, color: 'aether' },
+        { id: 'sw_m1', x: 155, y: 142, radius: 19, targetMirrors: ['m1'], active: false, color: 'aether' },
+        { id: 'sw_m2', x: 465, y: 142, radius: 19, targetMirrors: ['m2'], active: false, color: 'aether' },
       ],
       furnaces: [
         { id: 'f1', x: 105, y: 410, dirX: 0, dirY: -1, type: 'aether', radius: 24 },
       ],
       mirrors: [
-        { id: 'm1', x: 105, y: 110, angleIndex: 0, radius: 18 }, // needs 3 (/) -> East
-        { id: 'm2', x: 520, y: 110, angleIndex: 0, radius: 18 }, // needs 1 (\) -> South
+        { id: 'm1', x: 105, y: 110, angleIndex: 2, radius: 18 }, // +45 deg (1 switch press) -> 3 (/) -> East
+        { id: 'm2', x: 520, y: 110, angleIndex: 0, radius: 18 }, // +45 deg (1 switch press) -> 1 (\) -> South
       ],
       parabolics: [
         {
@@ -170,15 +173,18 @@
       ],
       valves: [
         { id: 'v1', x: 250, y: 270, radius: 20, targetShutter: 's1', active: false, color: 'aether' },
+        { id: 'sw_m1', x: 355, y: 140, radius: 19, targetMirrors: ['m1'], active: false, color: 'solar' },
+        { id: 'sw_m3', x: 520, y: 295, radius: 19, targetMirrors: ['m3'], active: false, color: 'aether' },
+        { id: 'sw_m4', x: 615, y: 140, radius: 19, targetMirrors: ['m4'], active: false, color: 'aether' },
       ],
       furnaces: [
         { id: 'f1', x: 110, y: 110, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
         { id: 'f2', x: 855, y: 260, dirX: -1, dirY: 0, type: 'aether', radius: 24 },
       ],
       mirrors: [
-        { id: 'm1', x: 410, y: 110, angleIndex: 2, radius: 18 }, // needs 1 (\) -> South
-        { id: 'm3', x: 560, y: 260, angleIndex: 2, radius: 18 }, // needs 1 (\) -> North
-        { id: 'm4', x: 560, y: 110, angleIndex: 0, radius: 18 }, // needs 3 (/) -> East
+        { id: 'm1', x: 410, y: 110, angleIndex: 0, radius: 18 }, // +45 deg -> 1 (\) -> South
+        { id: 'm3', x: 560, y: 260, angleIndex: 0, radius: 18 }, // +45 deg -> 1 (\) -> North
+        { id: 'm4', x: 560, y: 110, angleIndex: 2, radius: 18 }, // +45 deg -> 3 (/) -> East
       ],
       parabolics: [
         {
@@ -219,14 +225,16 @@
       valves: [
         { id: 'v1', x: 210, y: 102, radius: 20, targetShutter: 's1', active: false, color: 'solar' },
         { id: 'v2', x: 750, y: 440, radius: 20, targetShutter: 's2', active: false, color: 'aether' },
+        { id: 'sw_m1', x: 360, y: 312, radius: 19, targetMirrors: ['m1'], active: false, color: 'solar' },
+        { id: 'sw_m3', x: 600, y: 228, radius: 19, targetMirrors: ['m3'], active: false, color: 'aether' },
       ],
       furnaces: [
         { id: 'f1', x: 100, y: 270, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
         { id: 'f2', x: 860, y: 270, dirX: -1, dirY: 0, type: 'aether', radius: 24 },
       ],
       mirrors: [
-        { id: 'm1', x: 360, y: 270, angleIndex: 1, radius: 18 }, // needs 3 (/) -> North
-        { id: 'm3', x: 600, y: 270, angleIndex: 1, radius: 18 }, // needs 3 (/) -> South
+        { id: 'm1', x: 360, y: 270, angleIndex: 2, radius: 18 }, // +45 deg -> 3 (/) -> North
+        { id: 'm3', x: 600, y: 270, angleIndex: 2, radius: 18 }, // +45 deg -> 3 (/) -> South
       ],
       parabolics: [
         {
@@ -902,9 +910,20 @@
       this.furnaces = bp.furnaces.map((f) => ({ ...f }));
       this.mirrors = bp.mirrors.map((m) => ({
         ...m,
+        linkedSwitchId: null,
         visualSteps: m.angleIndex,
         displayAngle: (m.angleIndex * Math.PI) / 4,
       }));
+      this.valves.forEach((v) => {
+        if (Array.isArray(v.targetMirrors)) {
+          v.targetMirrors.forEach((mid) => {
+            const mirror = this.mirrors.find((m) => m.id === mid);
+            if (mirror) {
+              mirror.linkedSwitchId = v.id;
+            }
+          });
+        }
+      });
       this.parabolics = (bp.parabolics || []).map((p) => ({
         ...p,
         aperture: p.aperture || CONFIG.PARABOLIC_DEFAULT_APERTURE,
@@ -1119,7 +1138,10 @@
 
         const targetGlow = valve.active ? 1 : 0;
         valve.glowProgress += (targetGlow - valve.glowProgress) * Math.min(1, dt * 8);
-        if (valve.active) {
+        if (valve.targetMirrors) {
+          const targetSpin = valve.targetSpin || 0;
+          valve.spinAngle += (targetSpin - valve.spinAngle) * Math.min(1, dt * 16);
+        } else if (valve.active) {
           valve.spinAngle += dt * 1.8;
         }
       }
@@ -1250,6 +1272,10 @@
       if (!target) return false;
 
       if (target.kind === 'mirror') {
+        if (target.item.linkedSwitchId) {
+          this.nudgeLinkedSwitch(target.item);
+          return false;
+        }
         this.rotateMirror(target.item, direction);
         return true;
       }
@@ -1260,11 +1286,20 @@
       }
 
       if (target.kind === 'valve') {
-        this.toggleValve(target.item);
+        this.toggleValve(target.item, direction);
         return true;
       }
 
       return false;
+    }
+
+    nudgeLinkedSwitch(mirror) {
+      const sw = this.valves.find((v) => v.id === mirror.linkedSwitchId);
+      this.audio.playDenied();
+      if (sw) {
+        this.addRipple(sw.x, sw.y, 48, '#ffd166');
+        this.showToast('Activate the linked Mirror Switch to rotate this panel 45°');
+      }
     }
 
     rotateMirror(mirror, direction = 1) {
@@ -1294,7 +1329,39 @@
       this.recomputeBeams();
     }
 
-    toggleValve(valve) {
+    toggleValve(valve, direction = 1) {
+      if (Array.isArray(valve.targetMirrors) && valve.targetMirrors.length > 0) {
+        const step = direction >= 0 ? 1 : -1;
+        valve.active = !valve.active;
+        valve.targetSpin = (valve.targetSpin || 0) + (step * Math.PI) / 4;
+        this.addRipple(valve.x, valve.y, 46, '#ffd166');
+        this.addFloatingLabel(
+          valve.x,
+          valve.y - 16,
+          step > 0 ? 'SWITCH +45°' : 'SWITCH -45°',
+          '#ffd166'
+        );
+
+        let rotatedCount = 0;
+        for (let i = 0; i < valve.targetMirrors.length; i += 1) {
+          const mirror = this.mirrors.find((m) => m.id === valve.targetMirrors[i]);
+          if (mirror) {
+            mirror.visualSteps += step;
+            mirror.angleIndex = ((mirror.visualSteps % 4) + 4) % 4;
+            this.addRipple(mirror.x, mirror.y, 48, '#7be3ff');
+            this.addFloatingLabel(mirror.x, mirror.y - 16, step > 0 ? '+45°' : '-45°', '#7be3ff');
+            rotatedCount += 1;
+          }
+        }
+
+        if (rotatedCount > 0) {
+          this.audio.playMirrorTurn(rotatedCount, step);
+          this.showToast(`Mirror rotated ${step > 0 ? '+45°' : '-45°'}`);
+          this.recomputeBeams();
+        }
+        return;
+      }
+
       valve.active = !valve.active;
       valve.spinAngle += 0.85;
       const shutter = this.shutters.find((s) => s.id === valve.targetShutter);
@@ -1785,6 +1852,22 @@
       ctx.save();
       for (let i = 0; i < this.valves.length; i += 1) {
         const v = this.valves[i];
+
+        if (Array.isArray(v.targetMirrors)) {
+          for (let j = 0; j < v.targetMirrors.length; j += 1) {
+            const m = this.mirrors.find((mr) => mr.id === v.targetMirrors[j]);
+            if (!m) continue;
+            ctx.strokeStyle = 'rgba(123, 227, 255, 0.42)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 5]);
+            ctx.lineDashOffset = -time * 22;
+            ctx.beginPath();
+            ctx.moveTo(v.x, v.y);
+            ctx.lineTo(m.x, m.y);
+            ctx.stroke();
+          }
+        }
+
         const s = this.shutters.find((sh) => sh.id === v.targetShutter);
         if (!s) continue;
 
@@ -1868,15 +1951,18 @@
       ctx.save();
       for (let i = 0; i < this.valves.length; i += 1) {
         const v = this.valves[i];
+        const isMirrorSwitch = Array.isArray(v.targetMirrors) && v.targetMirrors.length > 0;
         const isHovered = hoverTarget && hoverTarget.kind === 'valve' && hoverTarget.item.id === v.id;
         const isBlue = v.color === 'aether';
-        const glowColor = v.active
-          ? 'rgba(94, 234, 212, 0.85)'
-          : isBlue
-            ? 'rgba(56, 189, 248, 0.7)'
-            : 'rgba(255, 123, 28, 0.75)';
+        const glowColor = isMirrorSwitch
+          ? 'rgba(123, 227, 255, 0.8)'
+          : v.active
+            ? 'rgba(94, 234, 212, 0.85)'
+            : isBlue
+              ? 'rgba(56, 189, 248, 0.7)'
+              : 'rgba(255, 123, 28, 0.75)';
 
-        if (v.glowProgress > 0.05) {
+        if (v.glowProgress > 0.05 && !isMirrorSwitch) {
           ctx.beginPath();
           ctx.arc(v.x, v.y, v.radius + 10, 0, Math.PI * 2);
           ctx.fillStyle = `rgba(94, 234, 212, ${0.18 * v.glowProgress})`;
@@ -1894,21 +1980,44 @@
         ctx.save();
         ctx.translate(v.x, v.y);
         ctx.rotate(v.spinAngle);
-        ctx.strokeStyle = v.active ? '#5eead4' : '#ffd166';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, v.radius * 0.65, 0, Math.PI * 2);
-        ctx.moveTo(-v.radius * 0.65, 0);
-        ctx.lineTo(v.radius * 0.65, 0);
-        ctx.moveTo(0, -v.radius * 0.65);
-        ctx.lineTo(0, v.radius * 0.65);
-        ctx.stroke();
+
+        if (isMirrorSwitch) {
+          // 45-degree brass gear dial indicator
+          ctx.strokeStyle = '#ffd166';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, v.radius * 0.68, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#7be3ff';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(-v.radius * 0.45, 0);
+          ctx.lineTo(v.radius * 0.45, 0);
+          ctx.moveTo(0, -v.radius * 0.45);
+          ctx.lineTo(0, v.radius * 0.45);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = v.active ? '#5eead4' : '#ffd166';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, v.radius * 0.65, 0, Math.PI * 2);
+          ctx.moveTo(-v.radius * 0.65, 0);
+          ctx.lineTo(v.radius * 0.65, 0);
+          ctx.moveTo(0, -v.radius * 0.65);
+          ctx.lineTo(0, v.radius * 0.65);
+          ctx.stroke();
+        }
         ctx.restore();
 
-        ctx.fillStyle = 'rgba(255, 240, 200, 0.8)';
+        ctx.fillStyle = isMirrorSwitch ? '#7be3ff' : 'rgba(255, 240, 200, 0.8)';
         ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(v.active ? 'OPEN' : 'SWITCH', v.x, v.y + v.radius + 15);
+        ctx.fillText(
+          isMirrorSwitch ? '45° TURN' : v.active ? 'OPEN' : 'SWITCH',
+          v.x,
+          v.y + v.radius + 15
+        );
       }
       ctx.restore();
     }
@@ -2306,16 +2415,27 @@
       } else if (kind === 'mirror') {
         const dist = Math.hypot(player.x - item.x, player.y - item.y);
         const deg = item.angleIndex * 45;
-        label =
-          dist <= CONFIG.CLICK_INTERACT_RADIUS
-            ? `Mirror (${deg}°) • Click/Scroll or [E]/[Q]`
-            : `Mirror (${deg}°) • Click to approach & turn`;
+        if (item.linkedSwitchId) {
+          label = `Mirror (${deg}°) • Activate connected Switch to rotate 45°`;
+        } else {
+          label =
+            dist <= CONFIG.CLICK_INTERACT_RADIUS
+              ? `Mirror (${deg}°) • Click/Scroll or [E]/[Q]`
+              : `Mirror (${deg}°) • Click to approach & turn`;
+        }
       } else if (kind === 'valve') {
         const dist = Math.hypot(player.x - item.x, player.y - item.y);
-        label =
-          dist <= CONFIG.CLICK_INTERACT_RADIUS
-            ? `Switch (${item.active ? 'OPEN' : 'CLOSED'}) • Click or [E]`
-            : `Switch (${item.active ? 'OPEN' : 'CLOSED'}) • Click to approach`;
+        if (Array.isArray(item.targetMirrors)) {
+          label =
+            dist <= CONFIG.CLICK_INTERACT_RADIUS
+              ? 'Mirror Switch • Step, Click, or [E]/[Q] to turn ±45°'
+              : 'Mirror Switch • Click to approach & turn 45°';
+        } else {
+          label =
+            dist <= CONFIG.CLICK_INTERACT_RADIUS
+              ? `Shutter Switch (${item.active ? 'OPEN' : 'CLOSED'}) • Click or [E]`
+              : `Shutter Switch (${item.active ? 'OPEN' : 'CLOSED'}) • Click to approach`;
+        }
       } else if (kind === 'shutter') {
         cx = item.x + item.w / 2;
         cy = item.y + item.h / 2;
@@ -2374,8 +2494,13 @@
 
       const item = target.item;
       let prompt = '[E] Toggle Switch';
-      if (target.kind === 'mirror') prompt = '[E]/[Q] Rotate Mirror';
-      else if (target.kind === 'parabolic') prompt = '[F]+Move Slide • [E]/[Q] Aim';
+      if (target.kind === 'mirror') {
+        prompt = item.linkedSwitchId ? 'Use Linked Switch (45°)' : '[E]/[Q] Rotate Mirror';
+      } else if (target.kind === 'parabolic') {
+        prompt = '[F]+Move Slide • [E]/[Q] Aim';
+      } else if (target.kind === 'valve' && Array.isArray(item.targetMirrors)) {
+        prompt = '[E]/[Q] Rotate Mirror 45°';
+      }
 
       ctx.save();
       ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
@@ -2951,6 +3076,11 @@
       const hover = this.environment.detectHover(pt.x, pt.y);
 
       if (hover && (hover.kind === 'mirror' || hover.kind === 'valve' || hover.kind === 'parabolic')) {
+        if (hover.kind === 'mirror' && hover.item.linkedSwitchId) {
+          this.environment.nudgeLinkedSwitch(hover.item);
+          return;
+        }
+
         const dist = Math.hypot(this.player.x - hover.item.x, this.player.y - hover.item.y);
         if (dist <= CONFIG.CLICK_INTERACT_RADIUS) {
           if (hover.kind === 'mirror') {
@@ -2958,7 +3088,7 @@
           } else if (hover.kind === 'parabolic') {
             this.environment.rotateParabolic(hover.item, event.shiftKey ? -1 : 1);
           } else {
-            this.environment.toggleValve(hover.item);
+            this.environment.toggleValve(hover.item, event.shiftKey ? -1 : 1);
           }
           this.syncHud();
         } else {
@@ -3004,7 +3134,27 @@
         return;
       }
 
+      if (hover && hover.kind === 'valve' && Array.isArray(hover.item.targetMirrors)) {
+        const dist = Math.hypot(this.player.x - hover.item.x, this.player.y - hover.item.y);
+        if (dist <= CONFIG.CLICK_INTERACT_RADIUS) {
+          this.environment.toggleValve(hover.item, -1);
+          this.syncHud();
+        } else {
+          this.moveTarget = {
+            x: hover.item.x,
+            y: hover.item.y,
+            interact: { kind: 'valve', item: hover.item, dir: -1 },
+          };
+          this.stallTimer = 0;
+        }
+        return;
+      }
+
       if (hover && hover.kind === 'mirror') {
+        if (hover.item.linkedSwitchId) {
+          this.environment.nudgeLinkedSwitch(hover.item);
+          return;
+        }
         const dist = Math.hypot(this.player.x - hover.item.x, this.player.y - hover.item.y);
         if (dist <= CONFIG.CLICK_INTERACT_RADIUS) {
           this.environment.rotateMirror(hover.item, -1);
@@ -3034,8 +3184,26 @@
         return;
       }
 
+      if (hover && hover.kind === 'valve' && Array.isArray(hover.item.targetMirrors)) {
+        event.preventDefault();
+        const dist = Math.hypot(this.player.x - hover.item.x, this.player.y - hover.item.y);
+        if (dist <= CONFIG.CLICK_INTERACT_RADIUS) {
+          const dir = event.deltaY > 0 ? 1 : -1;
+          this.environment.toggleValve(hover.item, dir);
+          this.syncHud();
+        } else {
+          this.audio.playDenied();
+          this.environment.showToast('Move closer to turn this Mirror Switch');
+        }
+        return;
+      }
+
       if (hover && hover.kind === 'mirror') {
         event.preventDefault();
+        if (hover.item.linkedSwitchId) {
+          this.environment.nudgeLinkedSwitch(hover.item);
+          return;
+        }
         const dist = Math.hypot(this.player.x - hover.item.x, this.player.y - hover.item.y);
         if (dist <= CONFIG.CLICK_INTERACT_RADIUS) {
           const dir = event.deltaY > 0 ? 1 : -1;
@@ -3206,7 +3374,7 @@
           } else if (kind === 'parabolic') {
             this.environment.rotateParabolic(item, dir);
           } else if (kind === 'valve') {
-            this.environment.toggleValve(item);
+            this.environment.toggleValve(item, dir);
           }
           this.syncHud();
         } else if (dist <= 8) {
