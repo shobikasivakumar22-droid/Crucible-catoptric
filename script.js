@@ -26,13 +26,13 @@
   });
 
   const INTENSITY_PRESETS = Object.freeze({
-    low: { emberCount: 45, rayCount: 4, glowAlpha: 0.65 },
-    medium: { emberCount: 95, rayCount: 7, glowAlpha: 0.9 },
-    high: { emberCount: 160, rayCount: 10, glowAlpha: 1.15 },
+    low: { emberCount: 55, aetherCount: 18, rayCount: 5, glowAlpha: 0.7 },
+    medium: { emberCount: 110, aetherCount: 34, rayCount: 8, glowAlpha: 0.95 },
+    high: { emberCount: 175, aetherCount: 52, rayCount: 11, glowAlpha: 1.2 },
   });
 
   /**
-   * Lightweight Web Audio synthesizer for subtle forge UI chimes.
+   * Lightweight Web Audio synthesizer for subtle steampunk chimes.
    */
   class ForgeAudio {
     constructor() {
@@ -77,17 +77,39 @@
   }
 
   /**
-   * Animated crucible furnace background: molten hearth, rising ember particles,
-   * heat wisps, and catoptric mirror-light rays.
+   * Colourful Steampunk Foundry background:
+   * - Brushed dark steel plates & riveted brass/copper pipework
+   * - Interlocking rotating brass, copper, and gunmetal gears
+   * - Glowing red/orange molten crucible hearth + sapphire/cyan aether-arc coils
+   * - Volumetric warm & cool refracted light beams, steam plumes, and dual-hue particles
    */
-  class FurnaceBackground {
+  class SteampunkFoundryBackground {
     constructor() {
       this.embers = [];
+      this.aetherMotes = [];
       this.sparks = [];
-      this.wisps = [];
+      this.steamPuffs = [];
       this.intensity = 'medium';
       this.reducedMotion = false;
+
+      this.gears = this.createGearTrain();
       this.rebuildParticles();
+    }
+
+    createGearTrain() {
+      return [
+        // Left brass & copper cluster
+        { x: 118, y: 405, outerR: 88, innerR: 68, teeth: 16, speed: 0.28, angle: 0.2, tone: 'brass' },
+        { x: 222, y: 472, outerR: 54, innerR: 40, teeth: 11, speed: -0.45, angle: 0.5, tone: 'copper' },
+        { x: 74, y: 245, outerR: 52, innerR: 38, teeth: 10, speed: -0.48, angle: 0.1, tone: 'steel' },
+        // Right brass & gunmetal cluster
+        { x: 842, y: 405, outerR: 88, innerR: 68, teeth: 16, speed: -0.28, angle: 0.4, tone: 'copper' },
+        { x: 738, y: 472, outerR: 54, innerR: 40, teeth: 11, speed: 0.45, angle: 0.1, tone: 'brass' },
+        { x: 886, y: 245, outerR: 52, innerR: 38, teeth: 10, speed: 0.48, angle: 0.7, tone: 'steel' },
+        // Overhead center-flank drive gears
+        { x: 245, y: 74, outerR: 46, innerR: 34, teeth: 12, speed: 0.36, angle: 0, tone: 'brass' },
+        { x: 715, y: 74, outerR: 46, innerR: 34, teeth: 12, speed: -0.36, angle: 0.3, tone: 'brass' },
+      ];
     }
 
     setIntensity(level) {
@@ -103,79 +125,127 @@
     rebuildParticles() {
       const preset = INTENSITY_PRESETS[this.intensity];
       this.embers = [];
+      this.aetherMotes = [];
       this.sparks = [];
-      this.wisps = [];
+      this.steamPuffs = [];
 
       for (let i = 0; i < preset.emberCount; i += 1) {
         this.embers.push(this.createEmber(true));
       }
 
-      const sparkCount = Math.round(preset.emberCount * 0.25);
+      for (let i = 0; i < preset.aetherCount; i += 1) {
+        this.aetherMotes.push(this.createAetherMote(true));
+      }
+
+      const sparkCount = Math.round(preset.emberCount * 0.24);
       for (let i = 0; i < sparkCount; i += 1) {
         this.sparks.push(this.createSpark(true));
       }
 
-      for (let i = 0; i < 14; i += 1) {
-        this.wisps.push(this.createWisp(true));
+      for (let i = 0; i < 16; i += 1) {
+        this.steamPuffs.push(this.createSteamPuff(true));
       }
     }
 
     createEmber(randomY = false) {
       const w = CONFIG.LOGICAL_WIDTH;
       const h = CONFIG.LOGICAL_HEIGHT;
-      const spreadX = w * 0.5 + (Math.random() - 0.5) * w * 0.92;
+      // Rich mix of red, orange, and gold hues
+      const paletteRoll = Math.random();
+      let hue = 24; // orange
+      if (paletteRoll < 0.25) hue = 4; // glowing crimson red
+      else if (paletteRoll > 0.68) hue = 44; // molten gold
+
       return {
-        x: spreadX,
-        y: randomY ? Math.random() * h : h + 10 + Math.random() * 40,
-        vx: (Math.random() - 0.5) * 22,
-        vy: -(34 + Math.random() * 78),
-        size: 1.3 + Math.random() * 3.1,
+        x: w * 0.5 + (Math.random() - 0.5) * w * 0.88,
+        y: randomY ? Math.random() * h : h + 12 + Math.random() * 40,
+        vx: (Math.random() - 0.5) * 24,
+        vy: -(32 + Math.random() * 76),
+        size: 1.4 + Math.random() * 3.1,
         life: randomY ? Math.random() : 0,
         decay: 0.14 + Math.random() * 0.24,
         phase: Math.random() * Math.PI * 2,
         sway: 10 + Math.random() * 24,
-        hue: Math.random() < 0.28 ? 44 : 18 + Math.random() * 20,
+        hue,
+      };
+    }
+
+    createAetherMote(randomY = false) {
+      const w = CONFIG.LOGICAL_WIDTH;
+      const h = CONFIG.LOGICAL_HEIGHT;
+      const fromLeft = Math.random() < 0.5;
+      const originX = fromLeft ? w * (0.08 + Math.random() * 0.22) : w * (0.7 + Math.random() * 0.22);
+
+      return {
+        x: originX,
+        y: randomY ? Math.random() * h : h * (0.55 + Math.random() * 0.4),
+        vx: (fromLeft ? 1 : -1) * (8 + Math.random() * 18),
+        vy: -(24 + Math.random() * 42),
+        size: 1.5 + Math.random() * 2.6,
+        life: randomY ? Math.random() : 0,
+        decay: 0.18 + Math.random() * 0.22,
+        phase: Math.random() * Math.PI * 2,
+        hue: Math.random() < 0.5 ? 192 : 208,
       };
     }
 
     createSpark(randomY = false) {
       const w = CONFIG.LOGICAL_WIDTH;
       const h = CONFIG.LOGICAL_HEIGHT;
+      const isBlue = Math.random() < 0.25;
       return {
-        x: w * 0.2 + Math.random() * (w * 0.6),
+        x: w * 0.18 + Math.random() * (w * 0.64),
         y: randomY ? Math.random() * h : h + 6,
-        vx: (Math.random() - 0.5) * 55,
-        vy: -(110 + Math.random() * 140),
-        length: 6 + Math.random() * 12,
-        alpha: 0.45 + Math.random() * 0.5,
+        vx: (Math.random() - 0.5) * 65,
+        vy: -(115 + Math.random() * 145),
+        alpha: 0.5 + Math.random() * 0.48,
+        color: isBlue ? '125, 226, 255' : '255, 214, 130',
       };
     }
 
-    createWisp(randomY = false) {
+    createSteamPuff(randomY = false) {
       const w = CONFIG.LOGICAL_WIDTH;
       const h = CONFIG.LOGICAL_HEIGHT;
+      const side = Math.random() < 0.5 ? -1 : 1;
       return {
-        x: w * 0.1 + Math.random() * (w * 0.8),
-        y: randomY ? Math.random() * h : h + 60,
-        radius: 50 + Math.random() * 90,
-        vy: -(16 + Math.random() * 22),
-        drift: (Math.random() - 0.5) * 14,
-        alpha: 0.03 + Math.random() * 0.04,
+        x: w * 0.5 + side * (160 + Math.random() * 260),
+        y: randomY ? Math.random() * h : h - 20 + Math.random() * 40,
+        radius: 36 + Math.random() * 68,
+        vy: -(18 + Math.random() * 24),
+        vx: side * (4 + Math.random() * 10),
+        alpha: 0.035 + Math.random() * 0.045,
+        tint: side < 0 ? 'blue' : 'warm',
       };
     }
 
     update(dt) {
       const speedFactor = this.reducedMotion ? 0.35 : 1;
 
+      for (let i = 0; i < this.gears.length; i += 1) {
+        this.gears[i].angle += this.gears[i].speed * dt * speedFactor;
+      }
+
       for (let i = 0; i < this.embers.length; i += 1) {
         const e = this.embers[i];
-        e.phase += dt * 2.5 * speedFactor;
+        e.phase += dt * 2.4 * speedFactor;
         e.x += (e.vx + Math.sin(e.phase) * e.sway) * dt * speedFactor;
         e.y += e.vy * dt * speedFactor;
         e.life += e.decay * dt * speedFactor;
 
         if (e.y < -20 || e.life >= 1) {
           this.embers[i] = this.createEmber(false);
+        }
+      }
+
+      for (let i = 0; i < this.aetherMotes.length; i += 1) {
+        const m = this.aetherMotes[i];
+        m.phase += dt * 3.1 * speedFactor;
+        m.x += (m.vx + Math.cos(m.phase) * 14) * dt * speedFactor;
+        m.y += m.vy * dt * speedFactor;
+        m.life += m.decay * dt * speedFactor;
+
+        if (m.y < -15 || m.life >= 1) {
+          this.aetherMotes[i] = this.createAetherMote(false);
         }
       }
 
@@ -189,13 +259,13 @@
         }
       }
 
-      for (let i = 0; i < this.wisps.length; i += 1) {
-        const w = this.wisps[i];
-        w.x += w.drift * dt * speedFactor;
-        w.y += w.vy * dt * speedFactor;
+      for (let i = 0; i < this.steamPuffs.length; i += 1) {
+        const p = this.steamPuffs[i];
+        p.x += p.vx * dt * speedFactor;
+        p.y += p.vy * dt * speedFactor;
 
-        if (w.y < -w.radius) {
-          this.wisps[i] = this.createWisp(false);
+        if (p.y < -p.radius) {
+          this.steamPuffs[i] = this.createSteamPuff(false);
         }
       }
     }
@@ -204,92 +274,339 @@
       const w = CONFIG.LOGICAL_WIDTH;
       const h = CONFIG.LOGICAL_HEIGHT;
       const preset = INTENSITY_PRESETS[this.intensity];
-      const pulse = this.reducedMotion ? 1 : 0.92 + Math.sin(time * 2.6) * 0.08;
+      const pulse = this.reducedMotion ? 1 : 0.92 + Math.sin(time * 2.5) * 0.08;
 
-      // 1. Deep obsidian chamber base
-      const chamberGrad = ctx.createLinearGradient(0, 0, 0, h);
-      chamberGrad.addColorStop(0, '#060406');
-      chamberGrad.addColorStop(0.58, '#12080a');
-      chamberGrad.addColorStop(1, '#2a0e07');
-      ctx.fillStyle = chamberGrad;
+      // 1. Metallic foundry wall base with riveted steel panels
+      this.renderMetallicBackdrop(ctx, w, h);
+
+      // 2. Ambient warm crucible bloom (red/orange/gold) + cool blue flank condensers
+      this.renderLightingBlooms(ctx, w, h, pulse, preset.glowAlpha);
+
+      // 3. Interlocking rotating brass, copper, and steel gears in background
+      for (let i = 0; i < this.gears.length; i += 1) {
+        this.renderGear(ctx, this.gears[i]);
+      }
+
+      // 4. Steampunk brass pipework, sight-glass tubes (blue & red/gold), and condenser coils
+      this.renderPipework(ctx, w, h, time, preset.glowAlpha);
+
+      // 5. Volumetric warm & blue optical light rays
+      this.renderVolumetricRays(ctx, w, h, time, preset, pulse);
+
+      // 6. Lit steam plumes
+      this.renderSteamPlumes(ctx, preset.glowAlpha);
+
+      // 7. Fiery embers, aether-blue motes, and fast streaks
+      this.renderParticles(ctx, time);
+
+      // 8. Molten crucible grate & brass rim at bottom
+      this.renderFurnaceGrate(ctx, w, h, pulse, preset.glowAlpha);
+    }
+
+    renderMetallicBackdrop(ctx, w, h) {
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#090a10');
+      bg.addColorStop(0.5, '#130c12');
+      bg.addColorStop(1, '#260b08');
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      // 2. Molten hearth radial bloom at bottom center
-      const coreRadius = 460 * pulse;
-      const hearthGrad = ctx.createRadialGradient(w * 0.5, h + 30, 18, w * 0.5, h + 30, coreRadius);
-      hearthGrad.addColorStop(0, `rgba(255, 240, 190, ${0.85 * preset.glowAlpha})`);
-      hearthGrad.addColorStop(0.18, `rgba(255, 148, 42, ${0.62 * preset.glowAlpha})`);
-      hearthGrad.addColorStop(0.46, `rgba(210, 56, 16, ${0.34 * preset.glowAlpha})`);
-      hearthGrad.addColorStop(1, 'rgba(20, 6, 5, 0)');
-      ctx.fillStyle = hearthGrad;
+      // Brushed steel plate seams & subtle sheen
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 200, 140, 0.06)';
+      ctx.lineWidth = 1;
+      for (let x = 160; x < w; x += 160) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let y = 135; y < h; y += 135) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Subtle plate rivets at seam intersections
+      ctx.fillStyle = 'rgba(212, 150, 58, 0.18)';
+      for (let x = 160; x < w; x += 160) {
+        for (let y = 135; y < h; y += 135) {
+          ctx.beginPath();
+          ctx.arc(x - 6, y - 6, 2, 0, Math.PI * 2);
+          ctx.arc(x + 6, y - 6, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    renderLightingBlooms(ctx, w, h, pulse, glowAlpha) {
+      // Molten gold/orange/red crucible core at bottom center
+      const coreR = 450 * pulse;
+      const hearth = ctx.createRadialGradient(w * 0.5, h + 24, 18, w * 0.5, h + 24, coreR);
+      hearth.addColorStop(0, `rgba(255, 245, 200, ${0.9 * glowAlpha})`);
+      hearth.addColorStop(0.16, `rgba(255, 180, 64, ${0.68 * glowAlpha})`);
+      hearth.addColorStop(0.38, `rgba(255, 78, 24, ${0.42 * glowAlpha})`);
+      hearth.addColorStop(0.65, `rgba(205, 24, 48, ${0.22 * glowAlpha})`);
+      hearth.addColorStop(1, 'rgba(18, 6, 10, 0)');
+      ctx.fillStyle = hearth;
       ctx.fillRect(0, 0, w, h);
 
-      // 3. Catoptric refracted light rays rising from the crucible core
+      // Left & right electric-blue aether condenser blooms
+      [w * 0.11, w * 0.89].forEach((cx) => {
+        const blueGlow = ctx.createRadialGradient(cx, h * 0.36, 8, cx, h * 0.36, 240 * pulse);
+        blueGlow.addColorStop(0, `rgba(125, 236, 255, ${0.38 * glowAlpha})`);
+        blueGlow.addColorStop(0.35, `rgba(37, 99, 235, ${0.2 * glowAlpha})`);
+        blueGlow.addColorStop(1, 'rgba(10, 18, 36, 0)');
+        ctx.fillStyle = blueGlow;
+        ctx.fillRect(0, 0, w, h);
+      });
+    }
+
+    renderGear(ctx, gear) {
+      const { x, y, outerR, innerR, teeth, angle, tone } = gear;
+      const palettes = {
+        brass: { light: '#f4c76b', mid: '#b97b28', dark: '#4d2f0c', rim: 'rgba(255, 226, 148, 0.35)' },
+        copper: { light: '#f59c6c', mid: '#b34d28', dark: '#47180c', rim: 'rgba(255, 174, 128, 0.32)' },
+        steel: { light: '#9cb4cc', mid: '#4e6073', dark: '#1e2530', rim: 'rgba(148, 210, 255, 0.25)' },
+      };
+      const pal = palettes[tone] || palettes.brass;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.globalAlpha = 0.72;
+
+      const metalGrad = ctx.createLinearGradient(-outerR, -outerR, outerR, outerR);
+      metalGrad.addColorStop(0, pal.light);
+      metalGrad.addColorStop(0.45, pal.mid);
+      metalGrad.addColorStop(1, pal.dark);
+
+      // Gear teeth perimeter
+      ctx.beginPath();
+      const step = (Math.PI * 2) / teeth;
+      for (let i = 0; i < teeth; i += 1) {
+        const a0 = i * step;
+        const a1 = a0 + step * 0.24;
+        const a2 = a0 + step * 0.5;
+        const a3 = a0 + step * 0.74;
+        ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+        ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+        ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+        ctx.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+      }
+      ctx.closePath();
+
+      // Cutout spokes inside gear
+      const hubR = innerR * 0.34;
+      const spokeInner = hubR + 5;
+      const spokeOuter = innerR * 0.78;
+      const spokeCount = 5;
+      for (let s = 0; s < spokeCount; s += 1) {
+        const sa0 = (s * Math.PI * 2) / spokeCount + 0.14;
+        const sa1 = ((s + 1) * Math.PI * 2) / spokeCount - 0.14;
+        ctx.moveTo(Math.cos(sa0) * spokeOuter, Math.sin(sa0) * spokeOuter);
+        ctx.arc(0, 0, spokeOuter, sa0, sa1, false);
+        ctx.lineTo(Math.cos(sa1) * spokeInner, Math.sin(sa1) * spokeInner);
+        ctx.arc(0, 0, spokeInner, sa1, sa0, true);
+        ctx.closePath();
+      }
+
+      ctx.fillStyle = metalGrad;
+      ctx.fill('evenodd');
+
+      ctx.strokeStyle = pal.rim;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Center axle rivet
+      ctx.beginPath();
+      ctx.arc(0, 0, hubR * 0.48, 0, Math.PI * 2);
+      ctx.fillStyle = '#0c090d';
+      ctx.fill();
+      ctx.strokeStyle = pal.light;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    renderPipework(ctx, w, h, time, glowAlpha) {
+      ctx.save();
+
+      // Horizontal overhead copper/brass manifold pipe
+      const pipeGrad = ctx.createLinearGradient(0, 20, 0, 42);
+      pipeGrad.addColorStop(0, '#5c3b1e');
+      pipeGrad.addColorStop(0.35, '#df9e48');
+      pipeGrad.addColorStop(0.75, '#78421b');
+      pipeGrad.addColorStop(1, '#26140a');
+      ctx.fillStyle = pipeGrad;
+      ctx.fillRect(0, 24, w, 14);
+
+      // Pipe flanges
+      ctx.fillStyle = '#d4963a';
+      [140, 320, 640, 820].forEach((fx) => {
+        ctx.fillRect(fx - 5, 20, 10, 22);
+        ctx.fillStyle = '#26140a';
+        ctx.fillRect(fx - 2, 20, 2, 22);
+        ctx.fillStyle = '#d4963a';
+      });
+
+      // Left & right vertical glowing sight-glass conduits (Sapphire Blue & Ruby Red)
+      const pulseBlue = this.reducedMotion ? 0.85 : 0.7 + Math.sin(time * 3.4) * 0.25;
+      const pulseRed = this.reducedMotion ? 0.85 : 0.7 + Math.cos(time * 2.9) * 0.25;
+
+      this.renderSightGlass(ctx, 36, 95, 18, 250, 'blue', pulseBlue * glowAlpha);
+      this.renderSightGlass(ctx, w - 54, 95, 18, 250, 'blue', pulseBlue * glowAlpha);
+      this.renderSightGlass(ctx, 68, 155, 12, 185, 'red', pulseRed * glowAlpha);
+      this.renderSightGlass(ctx, w - 80, 155, 12, 185, 'red', pulseRed * glowAlpha);
+
+      ctx.restore();
+    }
+
+    renderSightGlass(ctx, x, y, width, height, variant, intensity) {
+      // Brass housing frame
+      ctx.fillStyle = '#1b1418';
+      ctx.fillRect(x - 3, y - 8, width + 6, height + 16);
+      ctx.strokeStyle = 'rgba(224, 168, 76, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x - 3, y - 8, width + 6, height + 16);
+
+      // Glowing fluid core
+      const coreGrad = ctx.createLinearGradient(x, y, x + width, y);
+      if (variant === 'blue') {
+        coreGrad.addColorStop(0, `rgba(37, 99, 235, ${0.5 * intensity})`);
+        coreGrad.addColorStop(0.5, `rgba(125, 240, 255, ${0.9 * intensity})`);
+        coreGrad.addColorStop(1, `rgba(37, 99, 235, ${0.5 * intensity})`);
+      } else {
+        coreGrad.addColorStop(0, `rgba(184, 29, 42, ${0.55 * intensity})`);
+        coreGrad.addColorStop(0.5, `rgba(255, 120, 62, ${0.92 * intensity})`);
+        coreGrad.addColorStop(1, `rgba(184, 29, 42, ${0.55 * intensity})`);
+      }
+
+      ctx.fillStyle = coreGrad;
+      ctx.fillRect(x, y, width, height);
+
+      // Brass rings along the glass tube
+      ctx.fillStyle = '#c88b36';
+      for (let ry = y + 45; ry < y + height - 20; ry += 55) {
+        ctx.fillRect(x - 4, ry, width + 8, 5);
+      }
+    }
+
+    renderVolumetricRays(ctx, w, h, time, preset, pulse) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
+
+      // Warm gold/orange/red rays from bottom crucible
       for (let i = 0; i < preset.rayCount; i += 1) {
         const t = i / Math.max(1, preset.rayCount - 1) - 0.5;
         const sway = this.reducedMotion ? 0 : Math.sin(time * 0.9 + i * 1.4) * 28;
         const topX = w * 0.5 + t * w * 0.95 + sway;
-        const rayWidth = 55 + (i % 3) * 24;
+        const rayWidth = 52 + (i % 3) * 24;
 
         const rayGrad = ctx.createLinearGradient(w * 0.5, h, topX, 0);
-        rayGrad.addColorStop(0, `rgba(255, 165, 68, ${0.11 * preset.glowAlpha})`);
-        rayGrad.addColorStop(0.55, `rgba(255, 110, 32, ${0.04 * preset.glowAlpha})`);
+        const isCrimson = i % 3 === 0;
+        rayGrad.addColorStop(
+          0,
+          isCrimson
+            ? `rgba(255, 65, 55, ${0.12 * preset.glowAlpha * pulse})`
+            : `rgba(255, 182, 72, ${0.12 * preset.glowAlpha * pulse})`
+        );
+        rayGrad.addColorStop(0.55, `rgba(255, 110, 32, ${0.045 * preset.glowAlpha})`);
         rayGrad.addColorStop(1, 'rgba(255, 90, 20, 0)');
 
         ctx.fillStyle = rayGrad;
         ctx.beginPath();
-        ctx.moveTo(w * 0.5 - 26, h + 10);
-        ctx.lineTo(w * 0.5 + 26, h + 10);
+        ctx.moveTo(w * 0.5 - 24, h + 10);
+        ctx.lineTo(w * 0.5 + 24, h + 10);
         ctx.lineTo(topX + rayWidth * 0.5, -10);
         ctx.lineTo(topX - rayWidth * 0.5, -10);
         ctx.closePath();
         ctx.fill();
       }
+
+      // Crossing sapphire-blue catoptric beams from upper side lenses
+      const blueBeamAlpha = 0.075 * preset.glowAlpha;
+      [
+        { sx: 45, sy: 120, tx: w * 0.62, ty: h },
+        { sx: w - 45, sy: 120, tx: w * 0.38, ty: h },
+      ].forEach((b, idx) => {
+        const offset = this.reducedMotion ? 0 : Math.sin(time * 0.75 + idx * 2) * 32;
+        const g = ctx.createLinearGradient(b.sx, b.sy, b.tx + offset, b.ty);
+        g.addColorStop(0, `rgba(56, 210, 255, ${blueBeamAlpha})`);
+        g.addColorStop(0.6, `rgba(37, 99, 235, ${blueBeamAlpha * 0.45})`);
+        g.addColorStop(1, 'rgba(37, 99, 235, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(b.sx, b.sy - 14);
+        ctx.lineTo(b.sx, b.sy + 14);
+        ctx.lineTo(b.tx + offset + 56, b.ty);
+        ctx.lineTo(b.tx + offset - 56, b.ty);
+        ctx.closePath();
+        ctx.fill();
+      });
+
       ctx.restore();
+    }
 
-      // 4. Forged furnace archway / catoptric lattice silhouette
-      this.renderFurnaceArch(ctx, w, h);
-
-      // 5. Rising smoke / heat wisps
-      for (let i = 0; i < this.wisps.length; i += 1) {
-        const wisp = this.wisps[i];
-        const g = ctx.createRadialGradient(wisp.x, wisp.y, 4, wisp.x, wisp.y, wisp.radius);
-        g.addColorStop(0, `rgba(255, 124, 52, ${wisp.alpha * preset.glowAlpha})`);
+    renderSteamPlumes(ctx, glowAlpha) {
+      for (let i = 0; i < this.steamPuffs.length; i += 1) {
+        const p = this.steamPuffs[i];
+        const g = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, p.radius);
+        const rgb = p.tint === 'blue' ? '96, 195, 255' : '255, 142, 74';
+        g.addColorStop(0, `rgba(${rgb}, ${p.alpha * glowAlpha})`);
         g.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(wisp.x, wisp.y, wisp.radius, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
 
-      // 6. Glowing embers & fast sparks
+    renderParticles(ctx) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
 
+      // Fiery red, orange, and gold embers
       for (let i = 0; i < this.embers.length; i += 1) {
         const e = this.embers[i];
-        const alpha = Math.max(0, (1 - e.life) * 0.85);
+        const alpha = Math.max(0, (1 - e.life) * 0.88);
         const radius = e.size * (1 - e.life * 0.35);
 
-        ctx.fillStyle = `hsla(${e.hue}, 100%, 66%, ${alpha})`;
+        ctx.fillStyle = `hsla(${e.hue}, 100%, 64%, ${alpha})`;
         ctx.beginPath();
         ctx.arc(e.x, e.y, radius, 0, Math.PI * 2);
         ctx.fill();
 
-        if (e.size > 2.4) {
-          ctx.fillStyle = `hsla(${e.hue}, 100%, 55%, ${alpha * 0.25})`;
+        if (e.size > 2.3) {
+          ctx.fillStyle = `hsla(${e.hue}, 100%, 54%, ${alpha * 0.28})`;
           ctx.beginPath();
           ctx.arc(e.x, e.y, radius * 2.8, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
+      // Cool sapphire & cyan aether motes
+      for (let i = 0; i < this.aetherMotes.length; i += 1) {
+        const m = this.aetherMotes[i];
+        const alpha = Math.max(0, (1 - m.life) * 0.78);
+        ctx.fillStyle = `hsla(${m.hue}, 96%, 68%, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `hsla(${m.hue}, 96%, 62%, ${alpha * 0.22})`;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.size * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Fast spark streaks
       for (let i = 0; i < this.sparks.length; i += 1) {
         const s = this.sparks[i];
-        ctx.strokeStyle = `rgba(255, 224, 150, ${s.alpha})`;
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = `rgba(${s.color}, ${s.alpha})`;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(s.x, s.y);
         ctx.lineTo(s.x - s.vx * 0.04, s.y - s.vy * 0.04);
@@ -297,62 +614,27 @@
       }
 
       ctx.restore();
-
-      // 7. Molten crucible grate & rim at very bottom
-      this.renderFurnaceGrate(ctx, w, h, pulse, preset.glowAlpha);
-    }
-
-    renderFurnaceArch(ctx, w, h) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 165, 86, 0.14)';
-      ctx.lineWidth = 1.5;
-
-      // Concentric catoptric arch rings
-      const cx = w * 0.5;
-      const cy = h * 0.98;
-      [220, 320, 420].forEach((r) => {
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, Math.PI * 1.08, Math.PI * 1.92);
-        ctx.stroke();
-      });
-
-      // Subtle iron side pillars framing the crucible
-      ctx.fillStyle = 'rgba(8, 4, 6, 0.72)';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(92, 0);
-      ctx.lineTo(48, h);
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(w, 0);
-      ctx.lineTo(w - 92, 0);
-      ctx.lineTo(w - 48, h);
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.restore();
     }
 
     renderFurnaceGrate(ctx, w, h, pulse, glowAlpha) {
       ctx.save();
-      const bedGrad = ctx.createLinearGradient(0, h - 38, 0, h);
-      bedGrad.addColorStop(0, 'rgba(255, 120, 30, 0)');
-      bedGrad.addColorStop(1, `rgba(255, 180, 70, ${0.55 * pulse * glowAlpha})`);
+      const bedGrad = ctx.createLinearGradient(0, h - 42, 0, h);
+      bedGrad.addColorStop(0, 'rgba(255, 80, 30, 0)');
+      bedGrad.addColorStop(0.6, `rgba(255, 92, 28, ${0.42 * pulse * glowAlpha})`);
+      bedGrad.addColorStop(1, `rgba(255, 206, 86, ${0.65 * pulse * glowAlpha})`);
       ctx.fillStyle = bedGrad;
-      ctx.fillRect(0, h - 38, w, 38);
+      ctx.fillRect(0, h - 42, w, 42);
 
-      // Iron grate bars
-      ctx.fillStyle = '#090406';
+      // Brass/iron grate bars with metallic edge highlights
       const barCount = 13;
       const span = w * 0.72;
       const startX = (w - span) * 0.5;
       for (let i = 0; i < barCount; i += 1) {
         const bx = startX + (span / (barCount - 1)) * i - 5;
+        ctx.fillStyle = '#0c080b';
         ctx.fillRect(bx, h - 22, 10, 24);
+        ctx.fillStyle = 'rgba(224, 168, 76, 0.35)';
+        ctx.fillRect(bx, h - 22, 2, 24);
       }
       ctx.restore();
     }
@@ -386,7 +668,7 @@
       this.ctx = null;
 
       this.audio = new ForgeAudio();
-      this.furnace = new FurnaceBackground();
+      this.foundry = new SteampunkFoundryBackground();
       this.player = this.createInitialPlayer();
 
       this.handleFrame = this.loop.bind(this);
@@ -418,7 +700,7 @@
       this.resetWorld();
       this.setState(GameState.READY);
 
-      this.dom.initStatus.textContent = 'Crucible Ignited';
+      this.dom.initStatus.textContent = 'Foundry Ignited';
       this.render();
       this.startLoop();
 
@@ -577,7 +859,7 @@
           }
         }
       } catch {
-        // Ignore storage access errors in restricted contexts
+        // Ignore storage errors in restricted contexts
       }
     }
 
@@ -588,14 +870,14 @@
           JSON.stringify(this.settings)
         );
       } catch {
-        // Ignore storage access errors
+        // Ignore storage errors
       }
     }
 
     applySettings() {
       this.audio.enabled = this.settings.audio;
-      this.furnace.setIntensity(this.settings.intensity);
-      this.furnace.setReducedMotion(this.settings.reducedMotion);
+      this.foundry.setIntensity(this.settings.intensity);
+      this.foundry.setReducedMotion(this.settings.reducedMotion);
       document.body.classList.toggle('reduced-motion', this.settings.reducedMotion);
 
       this.dom.intensityBtns.forEach((btn) => {
@@ -701,7 +983,7 @@
         this.setMenuView(MenuView.HOME);
         overlayEyebrow.textContent = `Ward ${this.ward} — ${this.wardName}`;
         overlayTitle.textContent = 'WARD PAUSED';
-        overlaySubtitle.textContent = 'The crucible holds its flame. Resume or adjust your forge settings.';
+        overlaySubtitle.textContent = 'The crucible holds its flame. Resume or adjust your foundry settings.';
         btnStartLabel.textContent = 'Resume Game';
       } else if (this.state === GameState.GAME_OVER) {
         this.setMenuView(MenuView.HOME);
@@ -710,18 +992,18 @@
         overlaySubtitle.textContent = `Final Score: ${this.score}`;
         btnStartLabel.textContent = 'Play Again';
       } else {
-        overlayEyebrow.textContent = 'Solar Forge • Mirror Ward';
+        overlayEyebrow.textContent = 'Aether & Ember Foundry • Mirror Ward';
         overlayTitle.textContent = 'CRUCIBLE CATOPTRIC';
         overlaySubtitle.textContent =
-          'Refract the living flame. Seal the ward before the furnace overflows.';
+          'Channel the molten hearth and azure arc-lenses before the foundry pressure breaks.';
         btnStartLabel.textContent = 'Start Game';
       }
     }
 
     onKeyDown(event) {
       const code = event.code;
-
       const activeTag = document.activeElement ? document.activeElement.tagName : '';
+
       if (
         code === 'ArrowUp' ||
         code === 'ArrowDown' ||
@@ -789,7 +1071,7 @@
 
       this.menuTime += dt;
       if (this.state !== GameState.PAUSED) {
-        this.furnace.update(dt);
+        this.foundry.update(dt);
       }
 
       if (this.state === GameState.RUNNING) {
@@ -838,7 +1120,7 @@
       const width = CONFIG.LOGICAL_WIDTH;
       const height = CONFIG.LOGICAL_HEIGHT;
 
-      this.furnace.render(ctx, this.menuTime);
+      this.foundry.render(ctx, this.menuTime);
 
       if (this.state === GameState.RUNNING || this.state === GameState.PAUSED) {
         this.renderArenaOverlay(ctx, width, height);
@@ -853,12 +1135,12 @@
     }
 
     renderArenaOverlay(ctx, width, height) {
-      ctx.fillStyle = 'rgba(7, 4, 6, 0.48)';
+      ctx.fillStyle = 'rgba(7, 6, 10, 0.44)';
       ctx.fillRect(0, 0, width, height);
     }
 
     renderGrid(ctx, width, height) {
-      ctx.strokeStyle = 'rgba(255, 168, 92, 0.08)';
+      ctx.strokeStyle = 'rgba(212, 150, 58, 0.1)';
       ctx.lineWidth = 1;
       ctx.beginPath();
 
@@ -876,9 +1158,25 @@
 
     renderWardBounds(ctx, width, height) {
       const pad = CONFIG.WARD_PADDING;
-      ctx.strokeStyle = 'rgba(255, 179, 71, 0.36)';
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 179, 71, 0.45)';
       ctx.lineWidth = 2;
       ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
+
+      // Glowing blue & red corner pylons on the ward arena
+      const corners = [
+        { x: pad, y: pad, color: '#38bdf8' },
+        { x: width - pad, y: pad, color: '#ff3547' },
+        { x: pad, y: height - pad, color: '#ff7b1c' },
+        { x: width - pad, y: height - pad, color: '#38bdf8' },
+      ];
+      corners.forEach((c) => {
+        ctx.fillStyle = c.color;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
     }
 
     renderPlayer(ctx) {
@@ -886,34 +1184,52 @@
       const pulse = 1 + Math.sin(this.elapsedTime * 4) * 0.08;
 
       ctx.save();
+      // Outer blue-aether catoptric refraction halo
       ctx.beginPath();
-      ctx.arc(x, y, radius * 1.7 * pulse, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 145, 56, 0.2)';
+      ctx.arc(x, y, radius * 2.1 * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
       ctx.fill();
 
+      // Inner warm ember-gold aura
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 1.45 * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 140, 48, 0.25)';
+      ctx.fill();
+
+      // Metallic gold/crimson core orb
+      const orbGrad = ctx.createRadialGradient(x - 4, y - 4, 2, x, y, radius);
+      orbGrad.addColorStop(0, '#fff7d6');
+      orbGrad.addColorStop(0.55, '#ffb347');
+      orbGrad.addColorStop(1, '#e63946');
       ctx.beginPath();
       ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffb347';
+      ctx.fillStyle = orbGrad;
       ctx.fill();
 
       ctx.lineWidth = 2;
-      ctx.strokeStyle = '#fff4d4';
+      ctx.strokeStyle = '#7be3ff';
       ctx.stroke();
       ctx.restore();
     }
 
     renderTelemetry(ctx) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(10, 6, 8, 0.72)';
-      ctx.fillRect(18, 18, 152, 42);
-      ctx.strokeStyle = 'rgba(255, 166, 94, 0.32)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(18, 18, 152, 42);
+      const totalParticles =
+        this.foundry.embers.length +
+        this.foundry.aetherMotes.length +
+        this.foundry.sparks.length;
 
-      ctx.fillStyle = '#ffd180';
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 8, 14, 0.78)';
+      ctx.fillRect(18, 18, 174, 42);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(18, 18, 174, 42);
+
+      ctx.fillStyle = '#7be3ff';
       ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       ctx.fillText(`FPS: ${Math.round(this.fps)}`, 28, 36);
-      ctx.fillText(`EMBERS: ${this.furnace.embers.length}`, 28, 52);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText(`PARTICLES: ${totalParticles}`, 28, 52);
       ctx.restore();
     }
   }
