@@ -416,10 +416,19 @@
   /**
    * Web Audio synthesizer for steampunk brass, steam, and optical feedback.
    */
+  /**
+   * Web Audio synthesizer for steampunk ambience, furnace roar, switches,
+   * mirror/dish movement, slag sizzling, and celebratory ward completion audio.
+   */
   class ForgeAudio {
     constructor() {
       this.ctx = null;
       this.enabled = true;
+      this.ambienceMode = 'menu';
+      this.ambienceNodes = null;
+      this.noiseBuffer = null;
+      this.lastSlideAt = 0;
+      this.lastSizzleAt = 0;
     }
 
     ensureContext() {
@@ -432,10 +441,131 @@
       if (this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
+      if (!this.noiseBuffer) {
+        const sampleRate = this.ctx.sampleRate;
+        const length = Math.floor(sampleRate * 1.5);
+        const buffer = this.ctx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i += 1) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        this.noiseBuffer = buffer;
+      }
+      if (!this.ambienceNodes) {
+        this.startAmbience();
+      }
       return this.ctx;
     }
 
-    playChime(freq = 440, duration = 0.09, gainPeak = 0.05, type = 'triangle') {
+    setEnabled(enabled) {
+      this.enabled = Boolean(enabled);
+      if (this.ambienceNodes && this.ctx) {
+        const target = this.enabled ? this.getAmbienceGainForMode(this.ambienceMode) : 0.0001;
+        this.ambienceNodes.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.18);
+      }
+    }
+
+    getAmbienceGainForMode(mode) {
+      if (mode === 'playing') return 0.085;
+      if (mode === 'paused') return 0.022;
+      return 0.042;
+    }
+
+    setAmbienceMode(mode) {
+      this.ambienceMode = mode;
+      if (!this.ctx || !this.ambienceNodes) return;
+      const target = this.enabled ? this.getAmbienceGainForMode(mode) : 0.0001;
+      this.ambienceNodes.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
+    }
+
+    startAmbience() {
+      if (!this.ctx || !this.noiseBuffer || this.ambienceNodes) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, now);
+      master.connect(ctx.destination);
+
+      // Deep foundry bellows drone (54 Hz + 81 Hz fifth)
+      const droneFilter = ctx.createBiquadFilter();
+      droneFilter.type = 'lowpass';
+      droneFilter.frequency.setValueAtTime(145, now);
+
+      const droneGain = ctx.createGain();
+      droneGain.gain.setValueAtTime(0.24, now);
+      droneFilter.connect(droneGain);
+      droneGain.connect(master);
+
+      const oscSub = ctx.createOscillator();
+      oscSub.type = 'sine';
+      oscSub.frequency.setValueAtTime(54, now);
+      oscSub.connect(droneFilter);
+
+      const oscFifth = ctx.createOscillator();
+      oscFifth.type = 'triangle';
+      oscFifth.frequency.setValueAtTime(81, now);
+      const fifthGain = ctx.createGain();
+      fifthGain.gain.setValueAtTime(0.35, now);
+      oscFifth.connect(fifthGain);
+      fifthGain.connect(droneFilter);
+
+      // Continuous filtered furnace roar
+      const roarSource = ctx.createBufferSource();
+      roarSource.buffer = this.noiseBuffer;
+      roarSource.loop = true;
+
+      const roarFilter = ctx.createBiquadFilter();
+      roarFilter.type = 'lowpass';
+      roarFilter.frequency.setValueAtTime(175, now);
+      roarFilter.Q.setValueAtTime(1.4, now);
+
+      const roarGain = ctx.createGain();
+      roarGain.gain.setValueAtTime(0.48, now);
+      roarSource.connect(roarFilter);
+      roarFilter.connect(roarGain);
+      roarGain.connect(master);
+
+      // Subtle high hearth crackle & pressurized air shimmer
+      const airSource = ctx.createBufferSource();
+      airSource.buffer = this.noiseBuffer;
+      airSource.loop = true;
+
+      const airFilter = ctx.createBiquadFilter();
+      airFilter.type = 'bandpass';
+      airFilter.frequency.setValueAtTime(1750, now);
+      airFilter.Q.setValueAtTime(2.6, now);
+
+      const airGain = ctx.createGain();
+      airGain.gain.setValueAtTime(0.11, now);
+      airSource.connect(airFilter);
+      airFilter.connect(airGain);
+      airGain.connect(master);
+
+      // Slow LFO modulating furnace draft warmth
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(0.22, now);
+      const lfoDepth = ctx.createGain();
+      lfoDepth.gain.setValueAtTime(55, now);
+      lfo.connect(lfoDepth);
+      lfoDepth.connect(roarFilter.frequency);
+
+      oscSub.start(now);
+      oscFifth.start(now);
+      roarSource.start(now);
+      airSource.start(now);
+      lfo.start(now);
+
+      this.ambienceNodes = { master, oscSub, oscFifth, roarSource, airSource, lfo };
+      master.gain.setTargetAtTime(
+        this.enabled ? this.getAmbienceGainForMode(this.ambienceMode) : 0.0001,
+        now,
+        0.35
+      );
+    }
+
+    playChime(freq = 440, duration = 0.09, gainPeak = 0.05, type = 'triangle', endFreq = null) {
       const ctx = this.ensureContext();
       if (!ctx) return;
 
@@ -445,7 +575,7 @@
 
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 1.18, now + duration);
+      osc.frequency.exponentialRampToValueAtTime(endFreq || freq * 1.18, now + duration);
 
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
@@ -457,20 +587,101 @@
       osc.stop(now + duration + 0.02);
     }
 
+    playNoiseBurst(freq = 900, q = 1.6, filterType = 'bandpass', duration = 0.14, gainPeak = 0.045, endFreq = null) {
+      const ctx = this.ensureContext();
+      if (!ctx || !this.noiseBuffer) return;
+
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(freq, now);
+      if (endFreq) {
+        filter.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+      }
+      filter.Q.setValueAtTime(q, now);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + duration + 0.02);
+    }
+
+    playFurnaceIgnite() {
+      this.playNoiseBurst(160, 1.1, 'lowpass', 0.36, 0.075, 420);
+      this.playChime(145, 0.28, 0.055, 'sawtooth', 195);
+      this.playChime(290, 0.24, 0.032, 'triangle', 435);
+    }
+
     playMirrorTurn(angleIndex, direction = 1) {
       const base = 420 + angleIndex * 48 + (direction > 0 ? 30 : -20);
+      this.playNoiseBurst(1900, 3.2, 'bandpass', 0.045, 0.024, 1200);
       this.playChime(base, 0.085, 0.05, 'triangle');
-      this.playChime(base * 1.5, 0.05, 0.025, 'sine');
+      this.playChime(base * 1.5, 0.055, 0.025, 'sine');
+    }
+
+    playParabolicTurn(angleIndex, direction = 1) {
+      const base = 240 + (angleIndex % 8) * 26 + (direction > 0 ? 18 : -14);
+      this.playNoiseBurst(520, 1.8, 'bandpass', 0.11, 0.038, 340);
+      this.playChime(base, 0.12, 0.052, 'triangle', base * (direction > 0 ? 1.14 : 0.9));
+      this.playChime(base * 2, 0.09, 0.024, 'sine');
+    }
+
+    playDishGrab() {
+      this.playNoiseBurst(1100, 2.5, 'bandpass', 0.05, 0.03, 700);
+      this.playChime(320, 0.06, 0.038, 'triangle', 390);
+    }
+
+    playDishSlide() {
+      const nowMs = performance.now();
+      if (nowMs - this.lastSlideAt < 115) return;
+      this.lastSlideAt = nowMs;
+      this.playNoiseBurst(440, 2.2, 'bandpass', 0.075, 0.022, 580);
+      this.playChime(210, 0.045, 0.014, 'triangle', 230);
+    }
+
+    playMirrorSwitch(rotatedCount = 1, direction = 1) {
+      const shift = direction > 0 ? 1 : -1;
+      this.playNoiseBurst(1450, 2.1, 'bandpass', 0.09, 0.04, 880);
+      this.playChime(260, 0.07, 0.048, 'sawtooth', 260 + shift * 55);
+      for (let i = 0; i < Math.min(3, rotatedCount); i += 1) {
+        const delayMs = 35 + i * 38;
+        window.setTimeout(() => {
+          this.playChime(520 + i * 95 + shift * 25, 0.09, 0.038, 'triangle');
+        }, delayMs);
+      }
     }
 
     playSwitchToggle(isOpen) {
+      this.playNoiseBurst(isOpen ? 1600 : 1100, 1.8, 'bandpass', 0.16, 0.05, isOpen ? 750 : 480);
       if (isOpen) {
-        this.playChime(280, 0.12, 0.055, 'sawtooth');
-        this.playChime(560, 0.16, 0.05, 'triangle');
+        this.playChime(260, 0.11, 0.052, 'sawtooth', 390);
+        this.playChime(560, 0.16, 0.048, 'triangle', 680);
       } else {
-        this.playChime(420, 0.11, 0.05, 'triangle');
-        this.playChime(220, 0.14, 0.045, 'sawtooth');
+        this.playChime(420, 0.11, 0.048, 'triangle', 290);
+        this.playChime(220, 0.14, 0.045, 'sawtooth', 165);
       }
+    }
+
+    playSlagSizzle() {
+      const nowMs = performance.now();
+      if (nowMs - this.lastSizzleAt < 460) return;
+      this.lastSizzleAt = nowMs;
+      this.playNoiseBurst(2400, 2.2, 'bandpass', 0.18, 0.024, 1500);
+    }
+
+    playSlagMelted() {
+      this.playNoiseBurst(950, 1.4, 'bandpass', 0.26, 0.06, 360);
+      this.playChime(320, 0.16, 0.055, 'sawtooth', 480);
+      this.playChime(640, 0.24, 0.05, 'triangle', 880);
     }
 
     playSealCharged() {
@@ -479,18 +690,29 @@
     }
 
     playGateUnsealed() {
-      this.playChime(523.25, 0.18, 0.06, 'triangle');
+      this.playNoiseBurst(1200, 1.5, 'bandpass', 0.22, 0.04, 2200);
+      this.playChime(523.25, 0.18, 0.058, 'triangle');
       this.playChime(659.25, 0.22, 0.055, 'triangle');
       this.playChime(783.99, 0.28, 0.06, 'sine');
     }
 
-    playDenied() {
-      this.playChime(190, 0.08, 0.04, 'square');
+    playLevelComplete(wardNumber = 1) {
+      const notes = wardNumber >= 5
+        ? [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51]
+        : [523.25, 659.25, 783.99, 987.77, 1046.5];
+      this.playNoiseBurst(1400, 1.3, 'bandpass', 0.34, 0.055, 620);
+      this.playChime(130.81, 0.55, 0.055, 'triangle', 130.81);
+      this.playChime(196.0, 0.55, 0.045, 'sine', 196.0);
+      notes.forEach((freq, idx) => {
+        window.setTimeout(() => {
+          this.playChime(freq, 0.26, 0.058, 'triangle', freq);
+          this.playChime(freq * 1.5, 0.18, 0.024, 'sine', freq * 1.5);
+        }, idx * 85);
+      });
     }
 
-    playSlagMelted() {
-      this.playChime(320, 0.16, 0.06, 'sawtooth');
-      this.playChime(640, 0.22, 0.05, 'triangle');
+    playDenied() {
+      this.playChime(190, 0.08, 0.04, 'square', 165);
     }
   }
 
@@ -1274,7 +1496,11 @@
         }
       }
 
-      if (Math.hypot(parabola.x - prevX, parabola.y - prevY) > 0.15) {
+      const movedDist = Math.hypot(parabola.x - prevX, parabola.y - prevY);
+      if (movedDist > 0.15) {
+        if (movedDist > 1.5) {
+          this.audio.playDishSlide();
+        }
         this.recomputeBeams();
         return true;
       }
@@ -1399,6 +1625,7 @@
 
         if (c.beingHeated) {
           c.meltProgress = Math.min(1, c.meltProgress + dt * 0.85);
+          this.audio.playSlagSizzle();
           if (c.meltProgress >= 1) {
             c.melted = true;
             c.beingHeated = false;
@@ -1798,7 +2025,7 @@
       parabola.visualSteps += step;
       parabola.angleIndex = ((parabola.visualSteps % 16) + 16) % 16;
 
-      this.audio.playMirrorTurn(parabola.angleIndex % 4, step);
+      this.audio.playParabolicTurn(parabola.angleIndex % 8, step);
       this.addRipple(parabola.x, parabola.y, 50, '#ffd166');
       this.addFloatingLabel(
         parabola.x,
@@ -1835,7 +2062,7 @@
         }
 
         if (rotatedCount > 0) {
-          this.audio.playMirrorTurn(rotatedCount, step);
+          this.audio.playMirrorSwitch(rotatedCount, step);
           this.showToast(`Mirror rotated ${step > 0 ? '+45°' : '-45°'}`);
           this.recomputeBeams();
         }
@@ -4142,7 +4369,7 @@
     }
 
     applySettings() {
-      this.audio.enabled = this.settings.audio;
+      this.audio.setEnabled(this.settings.audio);
       this.foundry.setIntensity(this.settings.intensity);
       this.foundry.setReducedMotion(this.settings.reducedMotion);
       this.environment.setReducedMotion(this.settings.reducedMotion);
@@ -4422,11 +4649,12 @@
       this.resetWorld(false);
       this.setMenuView(MenuView.HOME);
       this.setState(GameState.RUNNING);
+      this.audio.playFurnaceIgnite();
     }
 
     restartCurrentWard() {
       if (this.state !== GameState.RUNNING && this.state !== GameState.PAUSED) return;
-      this.audio.playChime(380, 0.1, 0.05);
+      this.audio.playFurnaceIgnite();
       this.resetWorld(true);
       this.setState(GameState.RUNNING);
     }
@@ -4438,6 +4666,7 @@
       this.resetWorld(nextWard !== 1);
       this.setMenuView(MenuView.HOME);
       this.setState(GameState.RUNNING);
+      this.audio.playFurnaceIgnite();
     }
 
     resume() {
@@ -4464,6 +4693,13 @@
 
     setState(nextState) {
       this.state = nextState;
+      if (nextState === GameState.RUNNING) {
+        this.audio.setAmbienceMode('playing');
+      } else if (nextState === GameState.PAUSED) {
+        this.audio.setAmbienceMode('paused');
+      } else {
+        this.audio.setAmbienceMode('menu');
+      }
       this.syncHud();
       this.syncOverlay();
     }
@@ -4603,6 +4839,7 @@
       const hover = this.environment.detectHover(pt.x, pt.y);
       if (hover && hover.kind === 'parabolic') {
         this.moveTarget = null;
+        this.audio.playDishGrab();
         this.dragState = {
           item: hover.item,
           startX: pt.x,
@@ -4932,7 +5169,7 @@
           );
           if (dish) {
             this.grabbedParabolic = dish;
-            this.audio.playChime(360, 0.07, 0.04);
+            this.audio.playDishGrab();
             this.environment.addFloatingLabel(dish.x, dish.y - 18, 'GRABBED', '#ffd166');
           }
         }
@@ -5139,7 +5376,7 @@
         this.score += 500 * this.ward + timeBonus;
         const wardEarned = Math.max(0, this.score - this.wardStartScore);
         this.recordWardCompletion(this.ward, wardEarned, this.elapsedTime);
-        this.audio.playGateUnsealed();
+        this.audio.playLevelComplete(this.ward);
         this.setState(GameState.WARD_CLEARED);
       }
     }
