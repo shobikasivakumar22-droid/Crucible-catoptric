@@ -69,90 +69,89 @@
     {
       ward: 1,
       name: 'Ember Hearth',
-      subtitle: 'Align the mirror, slide the parabolic dish onto the beam, and open the steam shutter.',
-      spawn: { x: 110, y: 420 },
+      tutorial: true,
+      subtitle: 'Calm tutorial hall: learn mirror movement, sunlight reflection, and solar receiver activation.',
+      spawn: { x: 145, y: 390 },
       platforms: [
-        { x: 40, y: 60, w: 490, h: 120, label: 'NORTH CATWALK' },
-        { x: 200, y: 340, w: 365, h: 120, label: 'HEARTH DECK' },
-        { x: 730, y: 70, w: 180, h: 390, label: 'SEAL GALLERY' },
+        { x: 55, y: 75, w: 485, h: 120, label: 'STEP 1 · MIRROR CATWALK' },
+        { x: 245, y: 330, w: 355, h: 120, label: 'STEP 2 · REFLECTOR TRACK' },
+        { x: 700, y: 95, w: 205, h: 355, label: 'STEP 3 · SOLAR RECEIVER' },
       ],
       walls: [
-        { x: 230, y: 200, w: 140, h: 44, style: 'boiler' },
-        { x: 580, y: 120, w: 36, h: 185, style: 'pillar' },
+        { x: 260, y: 222, w: 120, h: 38, style: 'boiler' },
       ],
-      slagCrusts: [
-        { id: 'slag1', x: 130, y: 270, w: 66, h: 48, meltable: false },
-        { id: 'slag2', x: 558, y: 374, w: 30, h: 52, meltable: true },
-      ],
-      shutters: [
-        { id: 's1', x: 650, y: 355, w: 24, h: 90, open: false },
-      ],
+      slagCrusts: [],
+      shutters: [],
       valves: [
-        { id: 'v1', x: 260, y: 400, radius: 20, targetShutter: 's1', active: false, color: 'solar' },
-        { id: 'sw_m1', x: 400, y: 150, radius: 19, targetMirrors: ['m1'], active: false, color: 'solar' },
+        { id: 'sw_m1', x: 375, y: 162, radius: 19, targetMirrors: ['m1'], active: false, color: 'solar' },
       ],
       furnaces: [
-        { id: 'f1', x: 96, y: 120, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
+        { id: 'f1', x: 110, y: 135, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
       ],
       mirrors: [
-        { id: 'm1', x: 460, y: 120, angleIndex: 0, radius: 18 }, // needs 1 (\) -> South
+        { id: 'm1', x: 470, y: 135, angleIndex: 0, radius: 18 }, // 1 switch activation -> 1 (\) -> South
       ],
       parabolics: [
         {
           id: 'p1',
-          x: 380,
-          y: 400,
-          angleIndex: 12, // 270 deg (North); needs 14 (315 deg / -45 deg) at x=460
+          x: 365,
+          y: 390,
+          angleIndex: 14, // 315 deg (North-East); slide onto (470, 390) to reflect East
           aperture: 32,
           focalLength: 130,
           radius: 24,
-          rail: { x1: 350, y1: 400, x2: 535, y2: 400 },
+          rail: { x1: 325, y1: 390, x2: 545, y2: 390 },
+          targetAlign: { x: 470, y: 390 },
         },
       ],
       receptors: [
-        { id: 'r1', x: 820, y: 400, type: 'solar', radius: 22, powered: false },
+        { id: 'r1', x: 805, y: 390, type: 'solar', radius: 22, powered: false },
       ],
-      gate: { x: 820, y: 135, radius: 24 },
+      gate: { x: 805, y: 160, radius: 24 },
     },
     {
       ward: 2,
-      name: 'Prism Vault',
-      subtitle: 'Bounce the Aether beam across the vault and position the free-rolling parabolic reflector.',
-      spawn: { x: 220, y: 430 },
+      name: 'Reflector Workshop',
+      subtitle: 'Coordinate coupled 45° mirror switches, melt the slag crust, and power both Solar Receivers.',
+      spawn: { x: 480, y: 270 },
       platforms: [
-        { x: 55, y: 60, w: 530, h: 110, label: 'UPPER PRISM BRIDGE' },
-        { x: 245, y: 210, w: 165, h: 110, label: 'VALVE PLATFORM' },
-        { x: 465, y: 335, w: 435, h: 115, label: 'LOWER CONDUIT HALL' },
+        { x: 50, y: 55, w: 860, h: 105, label: 'UPPER BENCH' },
+        { x: 185, y: 215, w: 590, h: 110, label: 'CENTRAL ASSEMBLY FLOOR' },
+        { x: 50, y: 380, w: 860, h: 105, label: 'LOWER RECEIVER BAY' },
       ],
       walls: [
-        { x: 165, y: 195, w: 38, h: 170, style: 'pillar' },
-        { x: 615, y: 140, w: 38, h: 145, style: 'boiler' },
+        { x: 140, y: 165, w: 36, h: 160, style: 'pillar' },
+        { x: 495, y: 196, w: 68, h: 36, style: 'boiler' },
       ],
       slagCrusts: [
-        { id: 'slag1', x: 380, y: 355, w: 62, h: 56, meltable: false },
-        { id: 'slag2', x: 265, y: 128, w: 68, h: 38, meltable: false },
+        { id: 'slag1', x: 205, y: 332, w: 68, h: 40, meltable: false },
+        { id: 'slag2', x: 604, y: 168, w: 32, h: 42, meltable: true },
       ],
       shutters: [
-        { id: 's1', x: 685, y: 345, w: 24, h: 90, open: false },
+        { id: 's1', x: 400, y: 340, w: 80, h: 22, open: false },
       ],
       valves: [
-        { id: 'v1', x: 325, y: 265, radius: 20, targetShutter: 's1', active: false, color: 'aether' },
-        { id: 'sw_m1', x: 155, y: 142, radius: 19, targetMirrors: ['m1'], active: false, color: 'aether' },
-        { id: 'sw_m2', x: 465, y: 142, radius: 19, targetMirrors: ['m2'], active: false, color: 'aether' },
+        { id: 'v1', x: 230, y: 270, radius: 20, targetShutter: 's1', active: false, color: 'solar' },
+        { id: 'sw_a', x: 235, y: 138, radius: 19, targetMirrors: ['m1', 'm2'], active: false, color: 'solar' },
+        { id: 'sw_m3', x: 565, y: 300, radius: 19, targetMirrors: ['m3'], active: false, color: 'solar' },
+        { id: 'sw_m4', x: 685, y: 138, radius: 19, targetMirrors: ['m4'], active: false, color: 'solar' },
       ],
       furnaces: [
-        { id: 'f1', x: 105, y: 410, dirX: 0, dirY: -1, type: 'aether', radius: 24 },
+        { id: 'f1', x: 100, y: 105, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
+        { id: 'f2', x: 100, y: 435, dirX: 1, dirY: 0, type: 'solar', radius: 24 },
       ],
       mirrors: [
-        { id: 'm1', x: 105, y: 110, angleIndex: 2, radius: 18 }, // +45 deg (1 switch press) -> 3 (/) -> East
-        { id: 'm2', x: 520, y: 110, angleIndex: 0, radius: 18 }, // +45 deg (1 switch press) -> 1 (\) -> South
+        { id: 'm1', x: 320, y: 105, angleIndex: 3, radius: 18 }, // 2x +45 deg via sw_a -> 1 (\) -> South
+        { id: 'm2', x: 320, y: 270, angleIndex: 3, radius: 18 }, // 2x +45 deg via sw_a -> 1 (\) -> East
+        { id: 'm3', x: 620, y: 270, angleIndex: 2, radius: 18 }, // 1x +45 deg via sw_m3 -> 3 (/) -> North
+        { id: 'm4', x: 620, y: 105, angleIndex: 2, radius: 18 }, // 1x +45 deg via sw_m4 -> 3 (/) -> East
       ],
       parabolics: [
         {
           id: 'p1',
-          x: 595,
-          y: 390,
-          angleIndex: 12, // Free-moving; move to (520, 390) & aim 14 (315 deg)
+          x: 340,
+          y: 385,
+          angleIndex: 8, // Free-moving; position at (440, 435) & aim 10 (225 deg) -> North
           aperture: 32,
           focalLength: 130,
           radius: 24,
@@ -160,9 +159,10 @@
         },
       ],
       receptors: [
-        { id: 'r1', x: 830, y: 390, type: 'aether', radius: 22, powered: false },
+        { id: 'r1', x: 835, y: 105, type: 'solar', radius: 22, powered: false },
+        { id: 'r2', x: 440, y: 185, type: 'solar', radius: 22, powered: false },
       ],
-      gate: { x: 830, y: 120, radius: 24 },
+      gate: { x: 835, y: 435, radius: 24 },
     },
     {
       ward: 3,
@@ -548,27 +548,28 @@
       }
     }
 
-    render(ctx, time, dimForGameplay = false) {
+    render(ctx, time, dimForGameplay = false, calmMode = false) {
       const w = CONFIG.LOGICAL_WIDTH;
       const h = CONFIG.LOGICAL_HEIGHT;
       const preset = INTENSITY_PRESETS[this.intensity];
-      const pulse = this.reducedMotion ? 1 : 0.92 + Math.sin(time * 2.5) * 0.08;
+      const glowScale = calmMode ? 0.62 : 1;
+      const pulse = this.reducedMotion ? 1 : 0.92 + Math.sin(time * (calmMode ? 1.5 : 2.5)) * 0.08;
 
       this.renderMetallicBackdrop(ctx, w, h);
-      this.renderLightingBlooms(ctx, w, h, pulse, preset.glowAlpha);
+      this.renderLightingBlooms(ctx, w, h, pulse, preset.glowAlpha * glowScale);
 
       for (let i = 0; i < this.gears.length; i += 1) {
-        this.renderGear(ctx, this.gears[i], dimForGameplay ? 0.35 : 0.72);
+        this.renderGear(ctx, this.gears[i], dimForGameplay ? (calmMode ? 0.25 : 0.35) : 0.72);
       }
 
-      this.renderPipework(ctx, w, h, time, preset.glowAlpha);
+      this.renderPipework(ctx, w, h, time, preset.glowAlpha * glowScale);
       this.renderVolumetricRays(ctx, w, h, time, preset, pulse);
-      this.renderSteamPlumes(ctx, preset.glowAlpha);
+      this.renderSteamPlumes(ctx, preset.glowAlpha * glowScale);
       this.renderParticles(ctx);
-      this.renderFurnaceGrate(ctx, w, h, pulse, preset.glowAlpha);
+      this.renderFurnaceGrate(ctx, w, h, pulse, preset.glowAlpha * glowScale);
 
       if (dimForGameplay) {
-        ctx.fillStyle = 'rgba(7, 6, 11, 0.52)';
+        ctx.fillStyle = calmMode ? 'rgba(9, 11, 18, 0.58)' : 'rgba(7, 6, 11, 0.52)';
         ctx.fillRect(0, 0, w, h);
       }
     }
@@ -985,8 +986,10 @@
       this.beamMotes = [];
       this.ripples = [];
       this.floatingLabels = [];
-      this.toastMessage = `${bp.name}: Align mirrors & parabolic dishes to power all seals`;
-      this.toastTimer = 3.4;
+      this.toastMessage = bp.tutorial
+        ? 'Welcome to Ember Hearth • Follow the tutorial steps below'
+        : `${bp.name}: Align mirrors & parabolic dishes to power all seals`;
+      this.toastTimer = 3.2;
 
       this.recomputeBeams(true);
       return { ...bp.spawn };
@@ -1940,6 +1943,7 @@
       this.renderHallFloor(ctx);
       this.renderPlatforms(ctx);
       this.renderParabolicRails(ctx);
+      this.renderTutorialTargets(ctx, time);
       this.renderConduitLinks(ctx, time);
       this.renderReceiverConduits(ctx, time);
       this.renderValves(ctx, time, hoverTarget);
@@ -1957,6 +1961,7 @@
       this.renderEffects(ctx);
       this.renderHoverFeedback(ctx, time, player, hoverTarget);
       this.renderInteractionPrompt(ctx, player, hoverTarget, grabbedParabolic);
+      this.renderTutorialBanner(ctx, time);
       this.renderToast(ctx);
     }
 
@@ -2216,17 +2221,24 @@
 
         if (openFrac >= 0.98) continue;
 
-        const leafH = (s.h / 2) * (1 - openFrac);
         const pulse = 0.75 + Math.sin(time * 5) * 0.2;
-
         ctx.fillStyle = '#2d1519';
-        ctx.fillRect(s.x, s.y, s.w, leafH);
-        ctx.fillRect(s.x, s.y + s.h - leafH, s.w, leafH);
-
         ctx.strokeStyle = `rgba(255, 65, 75, ${0.88 * pulse})`;
         ctx.lineWidth = 2;
-        ctx.strokeRect(s.x, s.y, s.w, leafH);
-        ctx.strokeRect(s.x, s.y + s.h - leafH, s.w, leafH);
+
+        if (s.w > s.h) {
+          const leafW = (s.w / 2) * (1 - openFrac);
+          ctx.fillRect(s.x, s.y, leafW, s.h);
+          ctx.fillRect(s.x + s.w - leafW, s.y, leafW, s.h);
+          ctx.strokeRect(s.x, s.y, leafW, s.h);
+          ctx.strokeRect(s.x + s.w - leafW, s.y, leafW, s.h);
+        } else {
+          const leafH = (s.h / 2) * (1 - openFrac);
+          ctx.fillRect(s.x, s.y, s.w, leafH);
+          ctx.fillRect(s.x, s.y + s.h - leafH, s.w, leafH);
+          ctx.strokeRect(s.x, s.y, s.w, leafH);
+          ctx.strokeRect(s.x, s.y + s.h - leafH, s.w, leafH);
+        }
       }
       ctx.restore();
     }
@@ -2953,10 +2965,12 @@
       } else if (kind === 'valve') {
         const dist = Math.hypot(player.x - item.x, player.y - item.y);
         if (Array.isArray(item.targetMirrors)) {
+          const count = item.targetMirrors.length;
+          const prefix = count > 1 ? `Coupled Mirror Switch (${count}x)` : 'Mirror Switch';
           label =
             dist <= CONFIG.CLICK_INTERACT_RADIUS
-              ? 'Mirror Switch • Step, Click, or [E]/[Q] to turn ±45°'
-              : 'Mirror Switch • Click to approach & turn 45°';
+              ? `${prefix} • Step, Click, or [E]/[Q] to turn ±45°`
+              : `${prefix} • Click to approach & turn 45°`;
         } else {
           label =
             dist <= CONFIG.CLICK_INTERACT_RADIUS
@@ -3085,6 +3099,121 @@
       ctx.fillStyle = '#fff3c4';
       ctx.textAlign = 'center';
       ctx.fillText(this.toastMessage, CONFIG.LOGICAL_WIDTH / 2, by + 18);
+      ctx.restore();
+    }
+
+    getTutorialStep() {
+      if (!this.blueprint || !this.blueprint.tutorial) return null;
+
+      const m1 = this.mirrors[0];
+      const sw1 = this.valves[0];
+      const p1 = this.parabolics[0];
+      const r1 = this.receptors[0];
+
+      if (m1 && m1.angleIndex !== 1) {
+        return {
+          step: 1,
+          target: sw1 || m1,
+          color: '#7be3ff',
+          text: 'STEP 1/3 · MIRROR ROTATION: Step on or click the 45° Switch to turn the mirror south.',
+        };
+      }
+
+      if (p1 && p1.targetAlign && r1 && !r1.aligned) {
+        const offPos = Math.hypot(p1.x - p1.targetAlign.x, p1.y - p1.targetAlign.y) > 16;
+        if (offPos) {
+          return {
+            step: 2,
+            target: p1.targetAlign,
+            color: '#ffd166',
+            text: 'STEP 2/3 · MIRROR MOVEMENT: Drag the Parabolic Dish (or hold F + Move) onto the glowing mark.',
+          };
+        }
+        return {
+          step: 2,
+          target: p1,
+          color: '#ffd166',
+          text: 'STEP 2/3 · SUNLIGHT REFLECTION: Aim the Dish East (315°) with Click or [E]/[Q].',
+        };
+      }
+
+      if (r1 && !r1.powered) {
+        return {
+          step: 3,
+          target: r1,
+          color: '#ffd166',
+          text: 'STEP 3/3 · SOLAR RECEIVER: Sunlight aligned! Charging the Solar Receiver...',
+        };
+      }
+
+      return {
+        step: 3,
+        target: this.gate,
+        color: '#5eead4',
+        text: 'COMPLETE · Receiver Charged! Click or [E] for Surge, then enter the Exit Gate.',
+      };
+    }
+
+    renderTutorialTargets(ctx, time) {
+      const info = this.getTutorialStep();
+      if (!info) return;
+
+      ctx.save();
+      const p1 = this.parabolics[0];
+      if (p1 && p1.targetAlign && info.step <= 2) {
+        const tx = p1.targetAlign.x;
+        const ty = p1.targetAlign.y;
+        const pulse = 1 + Math.sin(time * 4) * 0.08;
+
+        ctx.strokeStyle = 'rgba(255, 209, 102, 0.58)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(tx, ty, 24 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = 'rgba(255, 209, 102, 0.8)';
+        ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('SLIDE HERE', tx, ty + 38);
+      }
+
+      if (info.target) {
+        const ringR = 28 + Math.sin(time * 4.5) * 4;
+        ctx.strokeStyle = info.color;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(info.target.x, info.target.y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    renderTutorialBanner(ctx, time) {
+      const info = this.getTutorialStep();
+      if (!info) return;
+
+      ctx.save();
+      ctx.font = '600 11.5px system-ui, -apple-system, sans-serif';
+      const textW = ctx.measureText(info.text).width;
+      const boxW = Math.min(CONFIG.LOGICAL_WIDTH - 48, textW + 30);
+      const boxH = 28;
+      const bx = (CONFIG.LOGICAL_WIDTH - boxW) / 2;
+      const by = CONFIG.LOGICAL_HEIGHT - 44;
+
+      ctx.fillStyle = 'rgba(11, 12, 20, 0.88)';
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = info.color;
+      ctx.globalAlpha = 0.72 + Math.sin(time * 3) * 0.14;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#fff6dc';
+      ctx.textAlign = 'center';
+      ctx.fillText(info.text, CONFIG.LOGICAL_WIDTH / 2, by + 18);
       ctx.restore();
     }
   }
@@ -4065,7 +4194,7 @@
         this.state === GameState.PAUSED ||
         this.state === GameState.WARD_CLEARED;
 
-      this.foundry.render(ctx, this.menuTime, isPlaying);
+      this.foundry.render(ctx, this.menuTime, isPlaying, isPlaying && this.ward === 1);
 
       if (isPlaying) {
         this.environment.render(
