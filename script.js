@@ -3532,11 +3532,20 @@
       this.ward = 1;
       this.wardName = 'Ember Hearth';
       this.score = 0;
+      this.wardStartScore = 0;
       this.elapsedTime = 0;
       this.menuTime = 0;
       this.lastTimestamp = 0;
       this.fps = 60;
       this.animationFrameId = null;
+      this.newlyUnlockedWard = null;
+
+      this.progression = {
+        highestUnlockedWard: 1,
+        completedWards: [],
+        bestScores: {},
+        bestTimes: {},
+      };
 
       this.settings = {
         intensity: 'medium',
@@ -3591,9 +3600,12 @@
       }
 
       this.loadSettings();
+      this.loadProgression();
       this.applySettings();
       this.configureCanvasResolution();
       this.bindEvents();
+      this.selectWard(this.ward, this.wardName);
+      this.syncProgressionUI();
       this.resetWorld();
       this.setState(GameState.READY);
 
@@ -3635,9 +3647,17 @@
         btnLevels: document.getElementById('btn-levels'),
         btnSettings: document.getElementById('btn-settings'),
         btnLevelsBack: document.getElementById('btn-levels-back'),
+        btnResetProgress: document.getElementById('btn-reset-progress'),
         btnLevelsPlay: document.getElementById('btn-levels-play'),
         btnSettingsBack: document.getElementById('btn-settings-back'),
         levelCards: Array.from(document.querySelectorAll('.level-card')),
+        levelsProgressText: document.getElementById('levels-progress-text'),
+        levelsUnlockedText: document.getElementById('levels-unlocked-text'),
+        levelsProgressFill: document.getElementById('levels-progress-fill'),
+        levelsProgressTrack: document.querySelector('#levels-view .progress-track'),
+        levelsHint: document.getElementById('levels-hint'),
+        menuProgressPips: Array.from(document.querySelectorAll('#menu-progress-pips .progress-pip')),
+        menuProgressSummary: document.getElementById('menu-progress-summary'),
         intensityBtns: Array.from(document.querySelectorAll('[data-setting="intensity"]')),
         toggleAudio: document.getElementById('toggle-audio'),
         toggleMotion: document.getElementById('toggle-motion'),
@@ -3694,6 +3714,12 @@
         this.setMenuView(MenuView.HOME);
       });
 
+      if (this.dom.btnResetProgress) {
+        this.dom.btnResetProgress.addEventListener('click', () => {
+          this.resetProgression();
+        });
+      }
+
       this.dom.btnLevelsPlay.addEventListener('click', () => {
         this.audio.playChime(560, 0.12, 0.06);
         this.start();
@@ -3708,7 +3734,16 @@
         card.addEventListener('click', () => {
           const ward = Number(card.dataset.ward) || 1;
           const name = card.dataset.name || 'Ember Hearth';
+          if (!this.isWardUnlocked(ward)) {
+            this.audio.playDenied();
+            this.setLevelsHint(
+              `Ward ${['I', 'II', 'III', 'IV', 'V'][ward - 1] || ward} (${name}) is locked — complete Ward ${ward - 1} to unlock!`,
+              true
+            );
+            return;
+          }
           this.selectWard(ward, name);
+          this.setLevelsHint(`Selected Ward ${['I', 'II', 'III', 'IV', 'V'][ward - 1] || ward}: ${name}.`);
           this.audio.playChime(460, 0.07, 0.05);
         });
       });
@@ -3810,16 +3845,176 @@
       }
     }
 
-    selectWard(ward, name) {
-      this.ward = ward;
-      this.wardName = name;
+    loadProgression() {
+      const maxWards = WARD_BLUEPRINTS.length;
+      try {
+        const raw = window.localStorage.getItem('crucible_catoptric_progress');
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return;
 
-      this.dom.levelCards.forEach((card) => {
-        card.classList.toggle('is-selected', Number(card.dataset.ward) === ward);
+        const completed = Array.isArray(parsed.completedWards)
+          ? [...new Set(parsed.completedWards.map(Number).filter((w) => Number.isInteger(w) && w >= 1 && w <= maxWards))].sort((a, b) => a - b)
+          : [];
+        const highestFromCompleted = completed.length > 0 ? Math.min(maxWards, Math.max(...completed) + 1) : 1;
+        const storedUnlock = Number(parsed.highestUnlockedWard) || 1;
+
+        this.progression.completedWards = completed;
+        this.progression.highestUnlockedWard = Math.max(1, Math.min(maxWards, Math.max(storedUnlock, highestFromCompleted)));
+        this.progression.bestScores =
+          parsed.bestScores && typeof parsed.bestScores === 'object' ? { ...parsed.bestScores } : {};
+        this.progression.bestTimes =
+          parsed.bestTimes && typeof parsed.bestTimes === 'object' ? { ...parsed.bestTimes } : {};
+      } catch {
+        // Ignore storage errors in restricted contexts
+      }
+    }
+
+    saveProgression() {
+      try {
+        window.localStorage.setItem(
+          'crucible_catoptric_progress',
+          JSON.stringify(this.progression)
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    isWardUnlocked(ward) {
+      return ward <= this.progression.highestUnlockedWard;
+    }
+
+    isWardCompleted(ward) {
+      return this.progression.completedWards.includes(ward);
+    }
+
+    recordWardCompletion(ward, wardScore, clearTimeSeconds) {
+      const maxWards = WARD_BLUEPRINTS.length;
+      if (!this.progression.completedWards.includes(ward)) {
+        this.progression.completedWards.push(ward);
+        this.progression.completedWards.sort((a, b) => a - b);
+      }
+
+      const prevBest = Number(this.progression.bestScores[ward]) || 0;
+      this.progression.bestScores[ward] = Math.max(prevBest, Math.round(wardScore));
+
+      const roundedTime = Math.max(1, Math.round(clearTimeSeconds));
+      const prevTime = Number(this.progression.bestTimes[ward]);
+      this.progression.bestTimes[ward] = prevTime ? Math.min(prevTime, roundedTime) : roundedTime;
+
+      this.newlyUnlockedWard = null;
+      if (ward < maxWards) {
+        const nextUnlock = ward + 1;
+        if (nextUnlock > this.progression.highestUnlockedWard) {
+          this.progression.highestUnlockedWard = nextUnlock;
+          this.newlyUnlockedWard = nextUnlock;
+        }
+      }
+
+      this.saveProgression();
+      this.syncProgressionUI();
+    }
+
+    resetProgression() {
+      this.progression = {
+        highestUnlockedWard: 1,
+        completedWards: [],
+        bestScores: {},
+        bestTimes: {},
+      };
+      this.newlyUnlockedWard = null;
+      this.saveProgression();
+      const firstBp = WARD_BLUEPRINTS[0];
+      this.selectWard(firstBp.ward, firstBp.name);
+      this.syncProgressionUI();
+      this.setLevelsHint('Progress reset — Ward I unlocked. Complete chambers to unlock Wards II–V.');
+      this.audio.playChime(340, 0.1, 0.05);
+    }
+
+    setLevelsHint(text, isWarning = false) {
+      if (!this.dom.levelsHint) return;
+      this.dom.levelsHint.textContent = text;
+      this.dom.levelsHint.classList.toggle('is-warning', isWarning);
+    }
+
+    syncProgressionUI() {
+      const total = WARD_BLUEPRINTS.length;
+      const completedCount = this.progression.completedWards.length;
+      const unlockedCount = this.progression.highestUnlockedWard;
+      const pct = Math.round((completedCount / total) * 100);
+
+      if (this.dom.levelsProgressText) {
+        this.dom.levelsProgressText.textContent = `${completedCount} / ${total} Wards Sealed`;
+      }
+      if (this.dom.levelsUnlockedText) {
+        this.dom.levelsUnlockedText.textContent = `${unlockedCount} / ${total} Unlocked`;
+      }
+      if (this.dom.levelsProgressFill) {
+        this.dom.levelsProgressFill.style.width = `${pct}%`;
+      }
+      if (this.dom.levelsProgressTrack) {
+        this.dom.levelsProgressTrack.setAttribute('aria-valuenow', String(completedCount));
+      }
+      if (this.dom.menuProgressSummary) {
+        this.dom.menuProgressSummary.textContent = `${completedCount} / ${total} Wards Sealed`;
+      }
+
+      this.dom.menuProgressPips.forEach((pip) => {
+        const w = Number(pip.dataset.ward) || 1;
+        const completed = this.isWardCompleted(w);
+        const unlocked = this.isWardUnlocked(w);
+        pip.classList.toggle('is-completed', completed);
+        pip.classList.toggle('is-unlocked', unlocked && !completed);
+        pip.classList.toggle('is-locked', !unlocked);
+        pip.classList.toggle('is-current', w === this.ward);
       });
 
-      const roman = ['I', 'II', 'III', 'IV'][ward - 1] || String(ward);
-      this.dom.selectedWardLabel.textContent = `${roman} — ${name}`;
+      this.dom.levelCards.forEach((card) => {
+        const w = Number(card.dataset.ward) || 1;
+        const unlocked = this.isWardUnlocked(w);
+        const completed = this.isWardCompleted(w);
+        card.classList.toggle('is-locked', !unlocked);
+        card.classList.toggle('is-completed', completed);
+        card.classList.toggle('is-selected', w === this.ward);
+        card.setAttribute('aria-disabled', String(!unlocked));
+
+        const statusEl = card.querySelector('.level-card__status');
+        const metaEl = card.querySelector('.level-card__meta');
+
+        if (statusEl) {
+          statusEl.textContent = completed ? 'SEALED ✓' : unlocked ? 'UNLOCKED' : 'LOCKED';
+        }
+        if (metaEl) {
+          if (completed) {
+            const bestScore = this.progression.bestScores[w] || 0;
+            const bestTime = this.progression.bestTimes[w];
+            metaEl.textContent = bestTime
+              ? `Best: ${bestScore.toLocaleString()} pts • ${bestTime}s`
+              : `Best: ${bestScore.toLocaleString()} pts`;
+          } else if (unlocked) {
+            metaEl.textContent = 'Ready to explore';
+          } else {
+            const prevRoman = ['I', 'II', 'III', 'IV', 'V'][w - 2] || String(w - 1);
+            metaEl.textContent = `Clear Ward ${prevRoman} to unlock`;
+          }
+        }
+      });
+    }
+
+    selectWard(ward, name) {
+      if (!this.isWardUnlocked(ward)) {
+        const bp = WARD_BLUEPRINTS[0];
+        this.ward = bp.ward;
+        this.wardName = bp.name;
+      } else {
+        this.ward = ward;
+        this.wardName = name;
+      }
+
+      const roman = ['I', 'II', 'III', 'IV', 'V'][this.ward - 1] || String(this.ward);
+      this.dom.selectedWardLabel.textContent = `${roman} — ${this.wardName}`;
+      this.syncProgressionUI();
       this.syncHud();
     }
 
@@ -3828,12 +4023,17 @@
       this.dom.menuView.classList.toggle('is-hidden', view !== MenuView.HOME);
       this.dom.levelsView.classList.toggle('is-hidden', view !== MenuView.LEVELS);
       this.dom.settingsView.classList.toggle('is-hidden', view !== MenuView.SETTINGS);
+      if (view === MenuView.LEVELS || view === MenuView.HOME) {
+        this.syncProgressionUI();
+      }
     }
 
     resetWorld(preserveScore = false) {
       if (!preserveScore) {
         this.score = 0;
       }
+      this.wardStartScore = this.score;
+      this.newlyUnlockedWard = null;
       this.elapsedTime = 0;
       this.moveTarget = null;
       this.dragState = null;
@@ -3849,6 +4049,10 @@
     }
 
     start() {
+      if (!this.isWardUnlocked(this.ward)) {
+        const bp = WARD_BLUEPRINTS[0];
+        this.selectWard(bp.ward, bp.name);
+      }
       this.resetWorld(false);
       this.setMenuView(MenuView.HOME);
       this.setState(GameState.RUNNING);
@@ -3938,11 +4142,21 @@
       } else if (this.state === GameState.WARD_CLEARED) {
         this.setMenuView(MenuView.HOME);
         const hasNext = this.ward < WARD_BLUEPRINTS.length;
+        const unlockedBp = this.newlyUnlockedWard
+          ? WARD_BLUEPRINTS.find((b) => b.ward === this.newlyUnlockedWard)
+          : null;
+        const unlockedRoman = this.newlyUnlockedWard
+          ? ['I', 'II', 'III', 'IV', 'V'][this.newlyUnlockedWard - 1] || String(this.newlyUnlockedWard)
+          : '';
         overlayEyebrow.textContent = `Ward ${this.ward} Sealed`;
         overlayTitle.textContent = hasNext ? 'CHAMBER CLEARED' : 'FOUNDRY MASTERED';
-        overlaySubtitle.textContent = hasNext
-          ? `${this.wardName} stabilized! Score: ${this.score}`
-          : `All ${WARD_BLUEPRINTS.length} Crucible Catoptric wards sealed! Final Score: ${this.score}`;
+        if (!hasNext) {
+          overlaySubtitle.textContent = `All ${WARD_BLUEPRINTS.length} Crucible Catoptric wards sealed! Final Score: ${this.score}`;
+        } else if (unlockedBp) {
+          overlaySubtitle.textContent = `${this.wardName} stabilized! Ward ${unlockedRoman} — ${unlockedBp.name} Unlocked! • Score: ${this.score}`;
+        } else {
+          overlaySubtitle.textContent = `${this.wardName} stabilized! Score: ${this.score}`;
+        }
         btnStartLabel.textContent = hasNext ? 'Next Ward' : 'Play Again';
       } else if (this.state === GameState.GAME_OVER) {
         this.setMenuView(MenuView.HOME);
@@ -4493,6 +4707,8 @@
       if (this.environment.isPlayerAtOpenGate(this.player)) {
         const timeBonus = Math.max(100, Math.round(500 - this.elapsedTime * 8));
         this.score += 500 * this.ward + timeBonus;
+        const wardEarned = Math.max(0, this.score - this.wardStartScore);
+        this.recordWardCompletion(this.ward, wardEarned, this.elapsedTime);
         this.audio.playGateUnsealed();
         this.setState(GameState.WARD_CLEARED);
       }

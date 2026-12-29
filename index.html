@@ -106,6 +106,16 @@
 
             <div class="menu-footer-meta">
               <span>Active Chamber: <strong id="selected-ward-label">I &mdash; Ember Hearth</strong></span>
+              <div class="menu-progress-row">
+                <div id="menu-progress-pips" class="progress-pips" aria-label="Ward completion progress">
+                  <span class="progress-pip is-unlocked" data-ward="1" title="Ward I: Ember Hearth">I</span>
+                  <span class="progress-pip is-locked" data-ward="2" title="Ward II: Reflector Workshop">II</span>
+                  <span class="progress-pip is-locked" data-ward="3" title="Ward III: Molten Chamber">III</span>
+                  <span class="progress-pip is-locked" data-ward="4" title="Ward IV: Furnace Labyrinth">IV</span>
+                  <span class="progress-pip is-locked" data-ward="5" title="Ward V: Crucible Core">V</span>
+                </div>
+                <span id="menu-progress-summary" class="menu-progress-summary">0 / 5 Wards Sealed</span>
+              </div>
             </div>
           </section>
 
@@ -121,41 +131,75 @@
               <h2 class="submenu-title">Levels</h2>
             </div>
 
+            <div class="levels-progress" aria-label="Campaign progress">
+              <div class="levels-progress__meta">
+                <span id="levels-progress-text">0 / 5 Wards Sealed</span>
+                <span id="levels-unlocked-text">1 / 5 Unlocked</span>
+              </div>
+              <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
+                <div id="levels-progress-fill" class="progress-fill" style="width: 0%"></div>
+              </div>
+              <p id="levels-hint" class="levels-hint">Complete each ward to unlock the next chamber.</p>
+            </div>
+
             <div id="levels-grid" class="levels-grid" role="list">
               <button class="level-card is-selected" type="button" data-ward="1" data-name="Ember Hearth">
-                <span class="level-card__badge">Ward I &bull; Tutorial</span>
+                <span class="level-card__top">
+                  <span class="level-card__badge">Ward I &bull; Tutorial</span>
+                  <span class="level-card__status">UNLOCKED</span>
+                </span>
                 <span class="level-card__name">Ember Hearth</span>
                 <span class="level-card__desc">Calm tutorial hall: mirror movement, sunlight reflection &amp; solar receiver.</span>
+                <span class="level-card__meta">Ready to explore</span>
               </button>
 
-              <button class="level-card" type="button" data-ward="2" data-name="Reflector Workshop">
-                <span class="level-card__badge">Ward II</span>
+              <button class="level-card is-locked" type="button" data-ward="2" data-name="Reflector Workshop" aria-disabled="true">
+                <span class="level-card__top">
+                  <span class="level-card__badge">Ward II</span>
+                  <span class="level-card__status">LOCKED</span>
+                </span>
                 <span class="level-card__name">Reflector Workshop</span>
                 <span class="level-card__desc">Four mirror panels, coupled 45° switches &amp; twin solar receivers.</span>
+                <span class="level-card__meta">Clear Ward I to unlock</span>
               </button>
 
-              <button class="level-card" type="button" data-ward="3" data-name="Molten Chamber">
-                <span class="level-card__badge">Ward III</span>
+              <button class="level-card is-locked" type="button" data-ward="3" data-name="Molten Chamber" aria-disabled="true">
+                <span class="level-card__top">
+                  <span class="level-card__badge">Ward III</span>
+                  <span class="level-card__status">LOCKED</span>
+                </span>
                 <span class="level-card__name">Molten Chamber</span>
                 <span class="level-card__desc">Five mirrors, twin parabolic dishes &amp; dual melting slag crusts.</span>
+                <span class="level-card__meta">Clear Ward II to unlock</span>
               </button>
 
-              <button class="level-card" type="button" data-ward="4" data-name="Furnace Labyrinth">
-                <span class="level-card__badge">Ward IV</span>
+              <button class="level-card is-locked" type="button" data-ward="4" data-name="Furnace Labyrinth" aria-disabled="true">
+                <span class="level-card__top">
+                  <span class="level-card__badge">Ward IV</span>
+                  <span class="level-card__status">LOCKED</span>
+                </span>
                 <span class="level-card__name">Furnace Labyrinth</span>
                 <span class="level-card__desc">Interconnected switches, moving pistons &amp; deep labyrinth receivers.</span>
+                <span class="level-card__meta">Clear Ward III to unlock</span>
               </button>
 
-              <button class="level-card level-card--finale" type="button" data-ward="5" data-name="Crucible Core">
-                <span class="level-card__badge">Ward V &bull; Finale</span>
+              <button class="level-card level-card--finale is-locked" type="button" data-ward="5" data-name="Crucible Core" aria-disabled="true">
+                <span class="level-card__top">
+                  <span class="level-card__badge">Ward V &bull; Finale</span>
+                  <span class="level-card__status">LOCKED</span>
+                </span>
                 <span class="level-card__name">Crucible Core</span>
                 <span class="level-card__desc">Four optical receivers, 3-way coupled switches, twin dishes &amp; active slag skimmers.</span>
+                <span class="level-card__meta">Clear Ward IV to unlock</span>
               </button>
             </div>
 
             <div class="submenu-footer">
               <button id="btn-levels-back" class="glow-btn glow-btn--ghost" type="button">
                 <span class="glow-btn__label">Back to Menu</span>
+              </button>
+              <button id="btn-reset-progress" class="glow-btn glow-btn--ghost" type="button">
+                <span class="glow-btn__label">Reset Progress</span>
               </button>
               <button id="btn-levels-play" class="glow-btn glow-btn--primary" type="button">
                 <span class="glow-btn__sheen" aria-hidden="true"></span>
