@@ -70,6 +70,10 @@
     {
       ward: 1,
       name: 'Ember Hearth',
+      parTime: 45,
+      parActions: 8,
+      rewardBadge: 'Solar Apprentice Crest',
+      rewardDetail: 'First Prism Mastery',
       tutorial: true,
       subtitle: 'Calm tutorial hall: learn mirror movement, sunlight reflection, and solar receiver activation.',
       spawn: { x: 145, y: 390 },
@@ -114,6 +118,10 @@
       ward: 2,
       name: 'Reflector Workshop',
       timeLimit: 180,
+      parTime: 75,
+      parActions: 12,
+      rewardBadge: 'Catoptric Artificer Seal',
+      rewardDetail: 'Coupled Array Harmonized',
       subtitle: 'Coordinate coupled 45° mirror switches, melt the slag crust, and power both Solar Receivers.',
       spawn: { x: 480, y: 270 },
       platforms: [
@@ -170,6 +178,10 @@
       ward: 3,
       name: 'Molten Chamber',
       timeLimit: 210,
+      parTime: 105,
+      parActions: 16,
+      rewardBadge: 'Slag-Melter Medallion',
+      rewardDetail: 'Twin Dish Convergence',
       subtitle: 'Route dual sunbeams across 5 mirrors, burn through cooling slag crusts, and align both parabolic dishes.',
       spawn: { x: 480, y: 278 },
       platforms: [
@@ -241,6 +253,10 @@
       ward: 4,
       name: 'Furnace Labyrinth',
       timeLimit: 240,
+      parTime: 135,
+      parActions: 24,
+      rewardBadge: 'Labyrinth Tactician Key',
+      rewardDetail: 'Piston Timing Mastered',
       subtitle: 'Outmaneuver oscillating pistons, align coupled 45° switches & both dishes to power all 3 vault seals.',
       spawn: { x: 105, y: 318 },
       platforms: [
@@ -327,6 +343,10 @@
       ward: 5,
       name: 'Crucible Core',
       timeLimit: 300,
+      parTime: 180,
+      parActions: 34,
+      rewardBadge: 'Grand Crucible Crown',
+      rewardDetail: 'Supreme Catoptric Steward',
       ambientCore: true,
       subtitle: 'Master the Crucible Core: harmonize 4 furnaces, 10 mirrors, active slag hazards & 4 vault receivers.',
       spawn: { x: 145, y: 395 },
@@ -1287,6 +1307,7 @@
       this.ripples = [];
       this.floatingLabels = [];
       this.wardTransition = 0;
+      this.mirrorActions = 0;
       this.reducedMotion = false;
       this.toastMessage = '';
       this.toastTimer = 0;
@@ -1375,6 +1396,7 @@
       this.ripples = [];
       this.floatingLabels = [];
       this.wardTransition = 1;
+      this.mirrorActions = 0;
       this.toastMessage = bp.tutorial
         ? 'Welcome to Ember Hearth • Follow the tutorial steps below'
         : `${bp.name}: Align mirrors & parabolic dishes to power all seals`;
@@ -2031,6 +2053,7 @@
       const step = direction >= 0 ? 1 : -1;
       mirror.visualSteps += step;
       mirror.angleIndex = ((mirror.visualSteps % 4) + 4) % 4;
+      this.mirrorActions += 1;
 
       this.audio.playMirrorTurn(mirror.angleIndex, step);
       this.addRipple(mirror.x, mirror.y, 44, '#7be3ff');
@@ -2042,6 +2065,7 @@
       const step = direction >= 0 ? 1 : -1;
       parabola.visualSteps += step;
       parabola.angleIndex = ((parabola.visualSteps % 16) + 16) % 16;
+      this.mirrorActions += 1;
 
       this.audio.playParabolicTurn(parabola.angleIndex % 8, step);
       this.addRipple(parabola.x, parabola.y, 50, '#ffd166');
@@ -2080,6 +2104,7 @@
         }
 
         if (rotatedCount > 0) {
+          this.mirrorActions += 1;
           this.audio.playMirrorSwitch(rotatedCount, step);
           this.showToast(`Mirror rotated ${step > 0 ? '+45°' : '-45°'}`);
           this.recomputeBeams();
@@ -2089,6 +2114,7 @@
 
       valve.active = !valve.active;
       valve.spinAngle += 0.85;
+      this.mirrorActions += 1;
       const shutter = this.shutters.find((s) => s.id === valve.targetShutter);
       if (shutter) {
         shutter.open = valve.active;
@@ -4094,6 +4120,7 @@
       this.overloadHeat = 0;
       this.lastCountdownWarn = null;
       this.failureReason = '';
+      this.lastResult = null;
       this.menuTime = 0;
       this.lastTimestamp = 0;
       this.fps = 60;
@@ -4105,6 +4132,8 @@
         completedWards: [],
         bestScores: {},
         bestTimes: {},
+        bestStars: {},
+        earnedRewards: [],
       };
 
       this.settings = {
@@ -4214,6 +4243,18 @@
         resultSubtitle: document.getElementById('result-subtitle'),
         resultUnlockBanner: document.getElementById('result-unlock-banner'),
         resultUnlockText: document.getElementById('result-unlock-text'),
+        resultStars: document.getElementById('result-stars'),
+        resultStarItems: Array.from(document.querySelectorAll('#result-stars .result-star')),
+        resultStarsLabel: document.getElementById('result-stars-label'),
+        resultReward: document.getElementById('result-reward'),
+        resultRewardName: document.getElementById('result-reward-name'),
+        resultRewardDetail: document.getElementById('result-reward-detail'),
+        resultBreakdown: document.getElementById('result-breakdown'),
+        bdCompletion: document.getElementById('bd-completion'),
+        bdTime: document.getElementById('bd-time'),
+        bdEfficiency: document.getElementById('bd-efficiency'),
+        bdSurgeChip: document.getElementById('bd-surge-chip'),
+        bdSurge: document.getElementById('bd-surge'),
         resultTime: document.getElementById('result-time'),
         resultSeals: document.getElementById('result-seals'),
         resultProgress: document.getElementById('result-progress'),
@@ -4488,6 +4529,11 @@
           parsed.bestScores && typeof parsed.bestScores === 'object' ? { ...parsed.bestScores } : {};
         this.progression.bestTimes =
           parsed.bestTimes && typeof parsed.bestTimes === 'object' ? { ...parsed.bestTimes } : {};
+        this.progression.bestStars =
+          parsed.bestStars && typeof parsed.bestStars === 'object' ? { ...parsed.bestStars } : {};
+        this.progression.earnedRewards = Array.isArray(parsed.earnedRewards)
+          ? [...new Set(parsed.earnedRewards.filter((r) => typeof r === 'string'))]
+          : [];
       } catch {
         // Ignore storage errors in restricted contexts
       }
@@ -4512,7 +4558,53 @@
       return this.progression.completedWards.includes(ward);
     }
 
-    recordWardCompletion(ward, wardScore, clearTimeSeconds) {
+    computeWardScoreBreakdown(ward) {
+      const bp = WARD_BLUEPRINTS.find((b) => b.ward === ward) || WARD_BLUEPRINTS[0];
+      const seals = this.environment.getSealProgress();
+      const completionScore = 400 * ward + seals.powered * 150;
+
+      const limit = bp.timeLimit || null;
+      const parTime = bp.parTime || 60;
+      let timeBonus = 0;
+      if (limit) {
+        const remaining = Math.max(0, limit - this.elapsedTime);
+        timeBonus = Math.round(remaining * 4) + (this.elapsedTime <= parTime ? 150 : 0);
+      } else {
+        timeBonus = Math.max(100, Math.round((90 - Math.min(90, this.elapsedTime)) * 4));
+      }
+
+      const parActions = bp.parActions || 10;
+      const actions = Math.max(1, this.environment.mirrorActions || 1);
+      const maxEffBonus = 250 + ward * 75;
+      const extraActions = Math.max(0, actions - parActions);
+      const efficiencyBonus = Math.max(75, Math.round(maxEffBonus - extraActions * 25));
+
+      const surgeBonus = Math.max(0, this.score - this.wardStartScore);
+
+      let stars = 1;
+      const effOk = actions <= Math.ceil(parActions * 1.15);
+      const timeOk = limit ? limit - this.elapsedTime >= limit * 0.35 : this.elapsedTime <= parTime;
+      if (effOk && (timeOk || this.elapsedTime <= parTime * 1.35)) {
+        stars = 3;
+      } else if (actions <= Math.ceil(parActions * 1.85) || this.elapsedTime <= parTime * 2) {
+        stars = 2;
+      }
+
+      const wardEarned = completionScore + timeBonus + efficiencyBonus + surgeBonus;
+      return {
+        completionScore,
+        timeBonus,
+        efficiencyBonus,
+        surgeBonus,
+        wardEarned,
+        stars,
+        actions,
+        rewardBadge: bp.rewardBadge || `Ward ${ward} Seal`,
+        rewardDetail: bp.rewardDetail || 'Chamber Stabilized',
+      };
+    }
+
+    recordWardCompletion(ward, wardScore, clearTimeSeconds, stars = 1, rewardBadge = '') {
       const maxWards = WARD_BLUEPRINTS.length;
       if (!this.progression.completedWards.includes(ward)) {
         this.progression.completedWards.push(ward);
@@ -4525,6 +4617,13 @@
       const roundedTime = Math.max(1, Math.round(clearTimeSeconds));
       const prevTime = Number(this.progression.bestTimes[ward]);
       this.progression.bestTimes[ward] = prevTime ? Math.min(prevTime, roundedTime) : roundedTime;
+
+      const prevStars = Number(this.progression.bestStars[ward]) || 0;
+      this.progression.bestStars[ward] = Math.max(prevStars, Math.min(3, Math.max(1, stars)));
+
+      if (rewardBadge && !this.progression.earnedRewards.includes(rewardBadge)) {
+        this.progression.earnedRewards.push(rewardBadge);
+      }
 
       this.newlyUnlockedWard = null;
       if (ward < maxWards) {
@@ -4545,6 +4644,8 @@
         completedWards: [],
         bestScores: {},
         bestTimes: {},
+        bestStars: {},
+        earnedRewards: [],
       };
       this.newlyUnlockedWard = null;
       this.saveProgression();
@@ -4565,13 +4666,18 @@
       const total = WARD_BLUEPRINTS.length;
       const completedCount = this.progression.completedWards.length;
       const unlockedCount = this.progression.highestUnlockedWard;
+      const totalStars = WARD_BLUEPRINTS.reduce(
+        (sum, bp) => sum + (Number(this.progression.bestStars[bp.ward]) || 0),
+        0
+      );
+      const maxStars = total * 3;
       const pct = Math.round((completedCount / total) * 100);
 
       if (this.dom.levelsProgressText) {
         this.dom.levelsProgressText.textContent = `${completedCount} / ${total} Wards Sealed`;
       }
       if (this.dom.levelsUnlockedText) {
-        this.dom.levelsUnlockedText.textContent = `${unlockedCount} / ${total} Unlocked`;
+        this.dom.levelsUnlockedText.textContent = `★ ${totalStars}/${maxStars} • ${unlockedCount}/${total} Unlocked`;
       }
       if (this.dom.levelsProgressFill) {
         this.dom.levelsProgressFill.style.width = `${pct}%`;
@@ -4580,7 +4686,7 @@
         this.dom.levelsProgressTrack.setAttribute('aria-valuenow', String(completedCount));
       }
       if (this.dom.menuProgressSummary) {
-        this.dom.menuProgressSummary.textContent = `${completedCount} / ${total} Wards Sealed`;
+        this.dom.menuProgressSummary.textContent = `${completedCount}/${total} Wards • ★ ${totalStars}/${maxStars}`;
       }
 
       this.dom.menuProgressPips.forEach((pip) => {
@@ -4612,9 +4718,13 @@
           if (completed) {
             const bestScore = this.progression.bestScores[w] || 0;
             const bestTime = this.progression.bestTimes[w];
+            const stars = Math.max(1, Number(this.progression.bestStars[w]) || 1);
+            const starStr = `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`;
+            const bp = WARD_BLUEPRINTS.find((b) => b.ward === w);
+            const rewardLabel = bp && bp.rewardBadge ? ` • ${bp.rewardBadge}` : '';
             metaEl.textContent = bestTime
-              ? `Best: ${bestScore.toLocaleString()} pts • ${bestTime}s`
-              : `Best: ${bestScore.toLocaleString()} pts`;
+              ? `${starStr} • ${bestScore.toLocaleString()} pts (${bestTime}s)${rewardLabel}`
+              : `${starStr} • ${bestScore.toLocaleString()} pts${rewardLabel}`;
           } else if (unlocked) {
             metaEl.textContent = 'Ready to explore';
           } else {
@@ -4921,6 +5031,32 @@
         this.dom.btnResultNext.classList.remove('is-hidden');
         this.dom.btnResultNextLabel.textContent = hasNext ? `Next: Ward ${['I', 'II', 'III', 'IV', 'V'][this.ward] || this.ward + 1}` : 'Replay Campaign';
         this.dom.btnResultRetryLabel.textContent = 'Retry Ward';
+
+        const res = this.lastResult;
+        if (res && this.dom.resultStars) {
+          this.dom.resultStars.classList.remove('is-hidden');
+          this.dom.resultStarItems.forEach((starEl, idx) => {
+            starEl.classList.toggle('is-earned', idx < res.stars);
+          });
+          if (this.dom.resultStarsLabel) {
+            this.dom.resultStarsLabel.textContent = `${res.stars} / 3 Stars`;
+          }
+        }
+        if (res && this.dom.resultReward) {
+          this.dom.resultReward.classList.remove('is-hidden');
+          if (this.dom.resultRewardName) this.dom.resultRewardName.textContent = res.rewardBadge;
+          if (this.dom.resultRewardDetail) this.dom.resultRewardDetail.textContent = res.rewardDetail;
+        }
+        if (res && this.dom.resultBreakdown) {
+          this.dom.resultBreakdown.classList.remove('is-hidden');
+          if (this.dom.bdCompletion) this.dom.bdCompletion.textContent = `+${res.completionScore}`;
+          if (this.dom.bdTime) this.dom.bdTime.textContent = `+${res.timeBonus}`;
+          if (this.dom.bdEfficiency) this.dom.bdEfficiency.textContent = `+${res.efficiencyBonus}`;
+          if (this.dom.bdSurgeChip && this.dom.bdSurge) {
+            this.dom.bdSurgeChip.classList.toggle('is-hidden', res.surgeBonus <= 0);
+            this.dom.bdSurge.textContent = `+${res.surgeBonus}`;
+          }
+        }
       } else if (this.state === GameState.GAME_OVER) {
         this.setMenuView(MenuView.RESULT);
         const roman = ['I', 'II', 'III', 'IV', 'V'][this.ward - 1] || String(this.ward);
@@ -4929,6 +5065,9 @@
         this.dom.resultView.classList.add('result-panel--defeat');
         this.dom.resultView.classList.remove('result-panel--victory');
         this.dom.resultUnlockBanner.classList.add('is-hidden');
+        if (this.dom.resultStars) this.dom.resultStars.classList.add('is-hidden');
+        if (this.dom.resultReward) this.dom.resultReward.classList.add('is-hidden');
+        if (this.dom.resultBreakdown) this.dom.resultBreakdown.classList.add('is-hidden');
         this.dom.resultEyebrow.textContent = `Ward ${roman} — Containment Breach`;
         this.dom.resultTitle.textContent = 'FURNACE OVERFLOW';
         this.dom.resultSubtitle.textContent =
@@ -5550,10 +5689,16 @@
       }
 
       if (this.environment.isPlayerAtOpenGate(this.player)) {
-        const timeBonus = Math.max(100, Math.round(500 - this.elapsedTime * 8));
-        this.score += 500 * this.ward + timeBonus;
-        const wardEarned = Math.max(0, this.score - this.wardStartScore);
-        this.recordWardCompletion(this.ward, wardEarned, this.elapsedTime);
+        const result = this.computeWardScoreBreakdown(this.ward);
+        this.lastResult = result;
+        this.score = this.wardStartScore + result.wardEarned;
+        this.recordWardCompletion(
+          this.ward,
+          result.wardEarned,
+          this.elapsedTime,
+          result.stars,
+          result.rewardBadge
+        );
         this.audio.playLevelComplete(this.ward);
         this.setState(GameState.WARD_CLEARED);
       }
